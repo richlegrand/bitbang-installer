@@ -1,22 +1,62 @@
 {
   "ota_4mb": {
     "flash_mb": 4,
-    "bin": null,
+    "bin": {
+      "url": "/firmware/tables/ota_4mb.bin",
+      "sha256": "38688488b766381788511ce51d6ccbd49068efda9010384a11d358f0ff18939c",
+      "size": 3072
+    },
     "partitions": [
-      { "label": "nvs",     "offset": "0x9000",   "size": "0x15000" },
-      { "label": "otadata", "offset": "0x1e000",  "size": "0x2000" },
-      { "label": "ota_0",   "offset": "0x20000",  "size": "0x1f0000" },
-      { "label": "ota_1",   "offset": "0x210000", "size": "0x1f0000" }
+      {
+        "label": "nvs",
+        "offset": "0x9000",
+        "size": "0x15000"
+      },
+      {
+        "label": "otadata",
+        "offset": "0x1e000",
+        "size": "0x2000"
+      },
+      {
+        "label": "ota_0",
+        "offset": "0x20000",
+        "size": "0x1f0000"
+      },
+      {
+        "label": "ota_1",
+        "offset": "0x210000",
+        "size": "0x1f0000"
+      }
     ]
   },
   "ota_8mb": {
     "flash_mb": 8,
-    "bin": null,
+    "bin": {
+      "url": "/firmware/tables/ota_8mb.bin",
+      "sha256": "02f32f0fc7f1df170a41cd3a49d0f790ce5bbd8bd1167b1429d31100c5de6d4d",
+      "size": 3072
+    },
     "partitions": [
-      { "label": "nvs",     "offset": "0x9000",   "size": "0x15000" },
-      { "label": "otadata", "offset": "0x1e000",  "size": "0x2000" },
-      { "label": "ota_0",   "offset": "0x20000",  "size": "0x300000" },
-      { "label": "ota_1",   "offset": "0x320000", "size": "0x300000" }
+      {
+        "label": "nvs",
+        "offset": "0x9000",
+        "size": "0x15000"
+      },
+      {
+        "label": "otadata",
+        "offset": "0x1e000",
+        "size": "0x2000"
+      },
+      {
+        "label": "ota_0",
+        "offset": "0x20000",
+        "size": "0x300000"
+      },
+      {
+        "label": "ota_1",
+        "offset": "0x320000",
+        "size": "0x300000"
+      }
     ]
   }
 }
