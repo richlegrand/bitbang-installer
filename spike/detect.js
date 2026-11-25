@@ -7,7 +7,7 @@
 // the eFuse words and headers it was derived from, so a record kept as a
 // fixture can be re-derived if the derivation changes.
 
-import { ESPLoader, Transport } from './vendor/esptool-js-0.7.1/bundle.js';
+import { ESPLoader, Transport } from '../vendor/esptool-js-0.7.1/bundle.js';
 
 // The chooser's filters (web-installer.md, *USB IDs*).
 const USB_FILTERS = [

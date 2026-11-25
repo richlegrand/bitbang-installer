@@ -1,0 +1,870 @@
+// The installer's flow (bitbang-docs web-installer.md, *The flow*): one
+// screen per step, each a function that renders into #main and moves on with
+// go(). What to offer comes from ../src/match.js and the catalog; reading the
+// board is ./device.js; the write and the device's side of Wi-Fi setup are
+// ./sim.js until there are builds and firmware for them.
+
+import * as M from '../src/match.js';
+import { readBoard, readWholeFlash, usbFilters, portIds, DeviceError, STALE_TTY_FIXED_IN } from './device.js';
+import { simulateInstall, estimateSeconds, writeRate, SimDevice } from './sim.js';
+import { SerialDevice, ProvisionError } from './provision.js';
+import qrcode from '../vendor/qrcode-generator-2.0.4/qrcode.mjs';
+
+const CATALOG_URL = '../dist/catalog.json';
+const FIXTURES_URL = '../fixtures/';
+
+// --- State -----------------------------------------------------------------
+
+const S = {
+    catalog: null,
+    simulated: false,     // the board itself is a fixture, not a port
+    port: null,
+    manual: false,        // the person put the board in download mode by hand
+    facts: null,
+    plan: null,
+    board: null,          // the chosen board (catalog entry, or generic)
+    answers: {},
+    action: 'fresh',      // 'update' keeps NVS; 'fresh' erases it
+    actionPicked: false,  // the person chose it, rather than taking the default
+    backup: false,
+    program: null,
+    installFailures: 0,
+    device: null,
+    ssid: null,
+    written: false,       // the install has begun: what was read no longer holds
+};
+
+const STEPS = [
+    ['connect', 'Connect'], ['board', 'Board'], ['existing', "What's on it"],
+    ['program', 'Program'], ['install', 'Install'], ['wifi', 'Wi-Fi'], ['done', 'Link'],
+];
+
+// --- Small DOM helpers -----------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+
+// h('p.note', {onclick}, 'text', child, ...): element with classes, props
+// and children. Strings become text, never HTML.
+function h(tag, props, ...kids) {
+    const [name, ...classes] = tag.split('.');
+    const el = document.createElement(name || 'div');
+    if (classes.length) el.className = classes.join(' ');
+    if (props && (typeof props !== 'object' || props instanceof Node || Array.isArray(props))) {
+        kids.unshift(props);
+        props = null;
+    }
+    for (const [k, v] of Object.entries(props || {})) {
+        if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+        else if (k === 'html') el.innerHTML = v;            // only for the QR's SVG
+        else if (v === true) el.setAttribute(k, '');
+        else if (v !== false && v != null) el.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) {
+        if (kid == null || kid === false) continue;
+        el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+}
+
+function log(line) {
+    const pre = $('log');
+    pre.textContent += line.endsWith('\n') ? line : line + '\n';
+    pre.scrollTop = pre.scrollHeight;
+}
+
+function download(name, blob) {
+    const a = h('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+}
+
+// --- Screens and navigation ------------------------------------------------
+
+// Every screen moved to, with its arguments and the step it showed, for Back
+// and for the step bar.
+const history = [];
+
+// Screens that only show progress: never a place to go back to.
+const TRANSIENT = new Set();
+
+function show(stepId, ...content) {
+    const main = $('main');
+    main.replaceChildren(...content.flat().filter(Boolean));
+    const cur = history[history.length - 1];
+    if (cur) cur.step = stepId;
+    renderSteps(stepId);
+    window.scrollTo(0, 0);
+    devUpdate();
+}
+
+// The step bar. A finished step is a link back to where we were in it, with
+// the choices made there kept. Connect starts over. Once the install has
+// begun, the steps before it are closed: the board has changed under them.
+function renderSteps(stepId) {
+    const at = STEPS.findIndex(([id]) => id === stepId);
+    const installAt = STEPS.findIndex(([id]) => id === 'install');
+    $('steps').replaceChildren(...STEPS.map(([id, label], i) => {
+        const cls = i === at ? '.now' : i < at ? '.done' : '';
+        const open = i < at && (!S.written || i > installAt) && (id === 'connect' || stepTarget(id) >= 0);
+        if (!open) return h(`li${cls}`, label);
+        return h(`li${cls}`, h('button.steplink', { type: 'button', onclick: () => jumpTo(id) }, label));
+    }));
+}
+
+function stepTarget(stepId) {
+    for (let i = history.length - 2; i >= 0; i--) {
+        if (history[i].step === stepId && !TRANSIENT.has(history[i].screen)) return i;
+    }
+    return -1;
+}
+
+function jumpTo(stepId) {
+    if (stepId === 'connect') { restart(); return; }
+    const i = stepTarget(stepId);
+    if (i < 0) return;
+    history.length = i + 1;
+    history[i].screen(...history[i].args);
+}
+
+// Moves to a screen, remembering where we were for Back.
+function go(screen, ...args) {
+    history.push({ screen, args, step: null });
+    screen(...args);
+}
+function back() {
+    history.pop();
+    while (history.length && TRANSIENT.has(history[history.length - 1].screen)) history.pop();
+    const prev = history[history.length - 1];
+    if (prev) prev.screen(...prev.args);
+    else start();
+}
+const backLink = () => h('div.back', h('button.link', { type: 'button', onclick: back }, 'Back'));
+
+function restart() {
+    closeDevice();
+    Object.assign(S, { simulated: false, port: null, manual: false, facts: null, plan: null,
+                       board: null, answers: {}, action: 'fresh', backup: false, program: null,
+                       installFailures: 0, device: null, ssid: null, written: false,
+                       actionPicked: false });
+    history.length = 0;
+    go(start);
+}
+
+// --- What the board is, in words -------------------------------------------
+
+function summary(facts) {
+    const parts = [M.chipName(S.catalog, facts.chip)];
+    const mb = M.flashMb(facts);
+    if (mb) parts.push(`${mb} MB flash`);
+    if (facts.psram && facts.psram.known && facts.psram.mb) parts.push(`${facts.psram.mb} MB PSRAM`);
+    return parts.join(', ');
+}
+
+const programById = (id) => S.catalog.programs.find((p) => p.id === id);
+const candidate = () => S.plan.candidates.find((c) => c.board === S.board.id);
+
+function boardsInPlan() {
+    const all = [...S.catalog.boards];
+    return S.plan.candidates.map((c) => all.find((b) => b.id === c.board)
+        || M.generic(S.catalog, S.facts.chip));
+}
+
+// --- Step 0 and 1: browser, and choosing the port --------------------------
+
+function start() {
+    if (!('serial' in navigator)) {
+        show('connect',
+            h('h1', 'This browser can\'t reach USB boards'),
+            h('p.lead', 'Installing needs Web Serial, which Chrome and Edge have on a computer. '
+                + 'Firefox, Safari and phones don\'t.'),
+            h('p', 'Open this page in Chrome or Edge on a Windows, Mac, Linux or ChromeOS computer.'),
+            devHint());
+        return;
+    }
+    show('connect',
+        h('h1', 'Put BitBang on your board'),
+        h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from your phone.'),
+        h('ol',
+            h('li', 'Plug the board into this computer with a USB cable. Some cables only charge; '
+                + 'if nothing shows up, try another.'),
+            h('li', 'If a serial monitor (such as ', h('code', 'idf.py monitor'), ') has used the board, '
+                + 'close it, and unplug the board and plug it back in.'),
+            h('li', 'Press ', h('b', 'Connect'), ' and pick the board in the list your browser shows.')),
+        h('div.actions',
+            h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect'),
+            h('button.link', { type: 'button', onclick: () => choosePort(true) }, 'My board isn\'t in the list')),
+        devHint());
+}
+
+function devHint() {
+    return $('dev').hidden ? null
+        : h('p.small.muted', 'No board to hand? Simulate one from the Developer panel below.');
+}
+
+async function choosePort(showAll) {
+    let port;
+    try {
+        port = await navigator.serial.requestPort(showAll ? {} : { filters: usbFilters(S.catalog) });
+    } catch {
+        go(noPort, showAll);
+        return;
+    }
+    S.port = port;
+    S.simulated = false;
+    go(reading);
+}
+
+function noPort(showAll) {
+    show('connect', backLink(),
+        h('h1', 'No board chosen'),
+        h('p', showAll ? 'The list of all ports was empty, or none was picked.'
+            : 'If the list was empty, the computer can\'t see the board yet:'),
+        h('ul',
+            h('li', 'A charge-only USB cable. Try another, ideally one that has carried data before.'),
+            h('li', 'A missing driver for the board\'s USB chip, on Windows and older macOS: CH340 '
+                + 'boards need WCH\'s driver, CP210x boards Silicon Labs\'.'),
+            h('li', 'On Linux, your user may need to be in the ', h('code', 'dialout'),
+              ' group (log out and back in after adding it).')),
+        h('div.actions',
+            h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Try again'),
+            !showAll && h('button.link', { type: 'button', onclick: () => choosePort(true) }, 'Show every port')));
+}
+
+// --- Steps 2 and 3: reach the ROM and read the board -----------------------
+
+async function reading() {
+    const found = h('ul.found');
+    const pending = h('li.pending', 'Connecting to the board...');
+    found.append(pending);
+    show('connect', h('h1', 'Reading your board'),
+        h('p.muted', 'The board restarts into its boot loader for a moment. Nothing is changed on it.'),
+        found);
+    const onStep = (text) => pending.before(h('li', text));
+    let facts;
+    try {
+        if (S.simulated) {
+            facts = await simulatedRead(onStep);
+        } else {
+            const { vid, pid } = portIds(S.port);
+            log(`-- reading ${vid}:${pid}${S.manual ? ' (download mode by hand)' : ''}`);
+            facts = await readBoard(S.port, { manual: S.manual, onStep, onLog: log });
+        }
+    } catch (e) {
+        log(String(e && e.stack || e));
+        readFailed(e);
+        return;
+    }
+    S.facts = facts;
+    S.plan = M.plan(S.catalog, facts, S.answers);
+    log(`-- facts: ${summary(facts)}`);
+    if (S.plan.block) { blocked(S.plan.block); return; }
+    if (!S.plan.candidates.length) { blocked({ code: 'chip_unknown' }); return; }
+    pending.remove();
+    go(chooseBoard);
+}
+
+async function simulatedRead(onStep) {
+    const f = S.facts;
+    for (const text of [M.chipName(S.catalog, f.chip),
+                        f.flash.mb && `${f.flash.mb} MB flash`,
+                        f.psram.known && f.psram.mb && `${f.psram.mb} MB PSRAM`]) {
+        if (!text) continue;
+        await new Promise((r) => setTimeout(r, 350));
+        onStep(text);
+    }
+    return f;
+}
+
+function readFailed(e) {
+    const retry = (manual) => { S.manual = manual; go(reading); };
+    if (e instanceof DeviceError && e.code === 'stale_tty') {
+        show('connect', backLink(),
+            h('h1', 'The port stopped working as soon as it was opened'),
+            h('p', 'Unplug the board, plug it back in, and connect again.'),
+            h('p.muted.small', 'A serial monitor such as idf.py monitor used this port last, and left it '
+                + 'in a state older browsers misread.'
+                + (e.old_browser ? ` Updating your browser to version ${STALE_TTY_FIXED_IN} or later `
+                    + `fixes this for good (this one is ${e.chromium}).` : '')),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect again')));
+        return;
+    }
+    if (e instanceof DeviceError && e.code === 'locked_download') {
+        blocked({ code: 'locked' });
+        return;
+    }
+    const bridged = S.port && portIds(S.port).vid !== '303a';
+    show('connect', backLink(),
+        h('h1', 'The board didn\'t answer'),
+        S.manual
+            ? h('p', 'Even in download mode, the board didn\'t respond. Check the cable, try another '
+                + 'USB port, and make sure nothing else (a serial monitor, another tab) has the port open.')
+            : h('p', 'Some boards can\'t be restarted into their boot loader from the computer. '
+                + 'Put it there by hand:'),
+        !S.manual && h('ol',
+            h('li', 'Hold the ', h('b', 'BOOT'), ' button (sometimes ', h('b', 'IO0'), ').'),
+            h('li', 'Press and release ', h('b', 'RESET'), ' (sometimes ', h('b', 'EN'), ' or ', h('b', 'RST'), ').'),
+            h('li', 'Release ', h('b', 'BOOT'), ', then press ', h('b', 'Try again'), '.')),
+        bridged && !S.manual && h('p.small.muted', 'On an ESP32-CAM, the buttons are on the programmer board '
+            + 'underneath; its IO0 button is BOOT.'),
+        h('div.actions',
+            h('button.primary', { type: 'button', onclick: () => retry(true) }, 'Try again'),
+            S.manual && h('button', { type: 'button', onclick: () => retry(false) }, 'Try without the buttons')),
+        h('p.small.muted', 'What the browser said: ', String(e && e.message || e)));
+}
+
+function blocked(block) {
+    const chips = block.supported ? block.supported.join(', ') : '';
+    const text = {
+        locked: ['This board is locked by its maker',
+                 'Secure boot or flash encryption is turned on, so it only runs firmware signed by whoever '
+                 + 'locked it. BitBang can\'t be installed on it.'],
+        flash_dead: ['The board\'s flash chip isn\'t responding',
+                     'It may be a fault in the board or its module. Nothing can be installed until it answers.'],
+        chip_unsupported: [`BitBang doesn't run on the ${block.chip} yet`,
+                           `It runs on: ${chips}.`],
+        flash_small: [`This board has only ${block.mb} MB of flash`,
+                      'BitBang needs at least 4 MB.'],
+        chip_unknown: ['Couldn\'t tell what chip this is',
+                       'The board answered, but didn\'t say what it is. Try again, or try another cable.'],
+    }[block.code] || ['Can\'t install on this board', block.code];
+    show('connect', h('h1', text[0]), h('p', text[1]),
+        h('div.actions', h('button', { type: 'button', onclick: restart }, 'Start over')));
+}
+
+// --- Step 4: which board ----------------------------------------------------
+
+function photo(board) {
+    if (board.photo) return h('div.photo', h('img', { src: `../catalog/boards/${board.photo}`, alt: board.name }));
+    return h('div.photo', board.generic ? 'Any board with this chip' : 'Photo to come');
+}
+
+function chooseBoard() {
+    const boards = boardsInPlan();
+    const named = boards.filter((b) => !b.generic);
+    const generic = boards.find((b) => b.generic);
+    const pick = (b) => { S.board = b; S.answers = {}; go(b.questions.length ? questions : afterBoard, 0); };
+    const intro = h('p.lead', `Found: ${summary(S.facts)}.`);
+
+    if (named.length === 0) {
+        S.board = generic;
+        show('board', intro,
+            h('h1', `This looks like an ${M.chipName(S.catalog, S.facts.chip)} board we don't know`),
+            h('p', 'It can still run programs that need nothing particular to the board.'),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => pick(generic) }, 'Continue')));
+        return;
+    }
+    if (named.length === 1) {
+        const b = named[0];
+        show('board', intro, h('h1', 'Is this your board?'),
+            h('div.cards', h('div.card', photo(b), h('div.label', b.name))),
+            h('div.actions',
+                h('button.primary', { type: 'button', onclick: () => pick(b) }, 'Yes, that\'s it'),
+                h('button', { type: 'button', onclick: () => pick(generic) }, 'That\'s not my board')));
+        return;
+    }
+    show('board', intro, h('h1', 'Which one is yours?'),
+        h('p', 'These boards all have this chip, flash and memory. Pick the one that looks like yours.'),
+        h('div.cards',
+            named.map((b) => h('button.card', { type: 'button', onclick: () => pick(b) },
+                photo(b), h('div.label', b.name))),
+            h('button.card.none', { type: 'button', onclick: () => pick(generic) },
+                h('div.photo', '?'), h('div.label', 'None of these'))));
+}
+
+// A board's own questions, one at a time. A no can only take capabilities away.
+function questions(i) {
+    const q = S.board.questions[i];
+    const answer = (yes) => {
+        S.answers[q.id] = yes;
+        if (i + 1 < S.board.questions.length) go(questions, i + 1);
+        else go(afterBoard);
+    };
+    show('board', backLink(),
+        h('h1', q.text),
+        q.photo && h('div.cards', h('div.card', photo({ photo: q.photo, name: q.text }))),
+        h('div.actions',
+            h('button.primary', { type: 'button', onclick: () => answer(true) }, 'Yes'),
+            h('button', { type: 'button', onclick: () => answer(false) }, 'No')));
+}
+
+function afterBoard() {
+    S.plan = M.plan(S.catalog, S.facts, S.answers);
+    const ex = S.facts.existing;
+    if (ex && (ex.kind === 'bitbang' || ex.kind === 'other')) existing();
+    else { S.action = 'fresh'; program(); }
+}
+
+// --- Step 5: what's on it now -----------------------------------------------
+
+function existing() {
+    const ex = S.facts.existing;
+    const inst = S.plan.installed;
+    const mb = M.flashMb(S.facts);
+
+    if (ex.kind === 'bitbang') {
+        const p = inst && inst.program && programById(inst.program);
+        const name = p ? `BitBang ${p.name}` : `the BitBang example ${ex.project}`;
+        const canUpdate = !!(p && S.plan.installed_table);
+        // Update unless the person chose otherwise here before.
+        if (!canUpdate) S.action = 'fresh';
+        else if (!S.actionPicked) S.action = 'update';
+        const choice = (value, title, desc, disabled) => h('label.choice',
+            h('input', { type: 'radio', name: 'action', value, checked: S.action === value, disabled,
+                         onchange: () => { S.action = value; S.actionPicked = true; S.program = null; } }),
+            h('span.name', title), h('span.desc', desc));
+        show('existing', backLink(),
+            h('h1', `This board already runs ${name}`),
+            h('p.muted', `Version ${ex.version}, built ${ex.date}.`),
+            h('div.choices',
+                choice('update', 'Update', 'Keeps its link, its Wi-Fi and its settings.', !canUpdate),
+                choice('fresh', 'Fresh install', 'Erases everything: a new link, and Wi-Fi to enter again. '
+                    + 'Anyone with the old link loses access.')),
+            !canUpdate && h('p.small.muted', p ? 'Its flash layout is older than this installer\'s, so it '
+                + 'needs a fresh install.' : 'This installer doesn\'t update that example; a fresh install replaces it.'),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => go(program) }, 'Continue')));
+        return;
+    }
+
+    S.action = 'fresh';
+    const secs = Math.round((mb || 4) * 1024 * 1024 / (writeRate(S.facts) * 1.5));
+    show('existing', backLink(),
+        h('h1', ex.project ? `This board has ${ex.project} on it` : 'This board has other firmware on it'),
+        h('p', 'Installing BitBang replaces it.'),
+        h('label.choice',
+            h('input', { type: 'checkbox', checked: S.backup, onchange: (e) => { S.backup = e.target.checked; } }),
+            h('span.name', 'Save a backup first'),
+            h('span.desc', `Reads the whole ${mb || '?'} MB flash and saves it as a file you can write back `
+                + `later. About ${duration(secs)}.`)),
+        h('div.actions', h('button.primary', { type: 'button', onclick: () => go(program) }, 'Continue')));
+}
+
+function duration(secs) {
+    if (secs < 60) return `${Math.max(5, Math.round(secs / 5) * 5)} seconds`;
+    const m = Math.round(secs / 60);
+    return m === 1 ? 'a minute' : `${m} minutes`;
+}
+
+// --- Step 6: choose a program ------------------------------------------------
+
+function program() {
+    const c = candidate();
+    if (!c.programs.length) {
+        show('program', backLink(),
+            h('h1', 'Nothing runs on this board yet'),
+            h('p', S.board.generic
+                ? `There's no BitBang program for an unrecognized ${M.chipName(S.catalog, S.facts.chip)} board yet.`
+                : 'None of the programs fits what this board has.'),
+            h('div.actions', h('button', { type: 'button', onclick: restart }, 'Start over')));
+        return;
+    }
+    // Kept when coming back here, as long as it's still on offer.
+    if (!c.programs.includes(S.program)) S.program = S.action === 'update' ? c.preselect : c.default;
+    const list = c.programs.map((id) => {
+        const p = programById(id);
+        const installedNow = S.plan.installed && S.plan.installed.successor === id;
+        return h('label.choice',
+            h('input', { type: 'radio', name: 'program', value: id, checked: S.program === id,
+                         onchange: () => { S.program = id; } }),
+            h('span.name', p.name,
+              id === c.default && h('span.tag', 'Suggested'),
+              installedNow && h('span.tag', 'Installed now')),
+            h('span.desc', p.blurb));
+    });
+    show('program', backLink(),
+        h('h1', S.action === 'update' ? 'Update to' : 'What should it run?'),
+        h('p.muted', S.board.name),
+        h('div.choices', list),
+        h('div.actions', h('button.primary', { type: 'button',
+            onclick: () => go(S.backup ? backup : install) }, S.action === 'update' ? 'Update' : 'Install')));
+}
+
+// --- Step 5's backup, when asked for ------------------------------------------
+
+async function backup() {
+    const bar = h('div');
+    const text = h('p.muted', 'Starting...');
+    show('install', h('h1', 'Saving a backup'), h('p', 'Reading the whole flash. Nothing is changed.'),
+        h('div.progress', bar), text);
+    if (S.simulated) {
+        for (let i = 1; i <= 20; i++) {
+            await new Promise((r) => setTimeout(r, 60));
+            bar.style.width = `${i * 5}%`;
+        }
+        text.textContent = 'Simulated board: no file saved.';
+        setTimeout(() => go(install), 800);
+        return;
+    }
+    try {
+        const t0 = performance.now();
+        const data = await readWholeFlash(S.port, S.facts, {
+            onLog: log,
+            onProgress: (done, total) => {
+                bar.style.width = `${(100 * done / total).toFixed(1)}%`;
+                const rate = done / ((performance.now() - t0) / 1000);
+                text.textContent = `${(done / 1048576).toFixed(1)} of ${total / 1048576} MB, `
+                    + `about ${duration((total - done) / rate)} left`;
+            },
+        });
+        const name = `${S.facts.chip}-backup-${new Date().toISOString().slice(0, 10)}.bin`;
+        download(name, new Blob([data], { type: 'application/octet-stream' }));
+        show('install', h('h1', 'Backup saved'),
+            h('p', 'Saved as ', h('code', name), '. To put it back later, with ',
+              h('a', { href: 'https://docs.espressif.com/projects/esptool/', target: '_blank', rel: 'noopener' }, 'esptool'), ':'),
+            h('pre', `esptool.py --chip ${S.facts.chip} write_flash 0x0 ${name}`),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => go(install) }, 'Continue to install')));
+    } catch (e) {
+        log(String(e && e.stack || e));
+        show('install', backLink(), h('h1', 'The backup didn\'t finish'),
+            h('p', 'Nothing was changed on the board. ', String(e && e.message || e)),
+            h('div.actions',
+                h('button.primary', { type: 'button', onclick: () => go(backup) }, 'Try again'),
+                h('button', { type: 'button', onclick: () => { S.backup = false; go(install); } }, 'Install without a backup')));
+    }
+}
+
+// --- Step 7: install (simulated) ---------------------------------------------
+
+function regions() {
+    const chip = S.catalog.chips[S.facts.chip];
+    const p = programById(S.program);
+    const build = M.buildFor(p, S.facts);
+    const app = build.size || 1700000;
+    const keep = S.action === 'update';
+    return [
+        { name: 'Boot loader', at: chip.bootloader, what: `set for ${M.flashMb(S.facts)} MB flash`, bytes: 20000 },
+        { name: 'Partition table', at: '0x8000', what: S.plan.table, bytes: 3072 },
+        { name: 'Settings (nvs)', at: '0x9000', what: keep ? 'kept: the link and Wi-Fi stay' : 'erased: a new link',
+          bytes: keep ? 0 : 4096 },
+        { name: 'otadata', at: '0x1e000', what: 'blanked, so the new program starts', bytes: 8192 },
+        { name: p.name, at: '0x20000', what: `${(app / 1048576).toFixed(2)} MB`
+            + (build.version ? `, version ${build.version}` : ''), bytes: app },
+    ];
+}
+
+function install() {
+    const p = programById(S.program);
+    const rs = regions();
+    const bytes = rs.reduce((s, r) => s + r.bytes, 0);
+    const secs = estimateSeconds(bytes, S.facts);
+    const slow = S.facts.usb && S.facts.usb.bridge === 'CH340';
+    show('install', backLink(),
+        h('h1', `${S.action === 'update' ? 'Update to' : 'Install'} ${p.name}`),
+        h('p', `About ${duration(secs)}. Keep the board plugged in until it's done.`),
+        slow && h('p.small.muted', 'This board\'s USB adapter is a slow one, so this takes a while.'),
+        h('table.regions',
+            h('thead', h('tr', h('th', 'Part'), h('th', 'At'), h('th', 'What'))),
+            h('tbody', rs.map((r) => h('tr', h('td', r.name), h('td', r.at), h('td', r.what))))),
+        h('div.actions', h('button.primary', { type: 'button', onclick: () => go(installing, secs) },
+            S.action === 'update' ? 'Update now' : 'Install now')));
+}
+
+async function installing(secs) {
+    const bar = h('div');
+    const text = h('p.muted', 'Starting...');
+    S.written = true;
+    show('install', h('h1', 'Installing'), h('p', 'Keep the board plugged in.'), h('div.progress', bar), text);
+    const t0 = performance.now();
+    try {
+        await simulateInstall({
+            regions: regions(), seconds: secs, outcome: $('dev-install').value,
+            onProgress: (done, total, region) => {
+                bar.style.width = `${(100 * done / total).toFixed(1)}%`;
+                const el = (performance.now() - t0) / 1000 * 8;      // the simulation runs 8x
+                const left = Math.max(0, secs - el);
+                text.textContent = `${region}... about ${duration(left)} left (simulated, sped up)`;
+            },
+        });
+    } catch (e) {
+        S.installFailures++;
+        log(`-- install failed: ${e.message}`);
+        show('install',
+            h('h1', 'The install stopped partway'),
+            h('p', 'Nothing is broken: the part of the board that accepts new firmware can\'t be overwritten, '
+                + 'so trying again starts over cleanly.'),
+            S.installFailures >= 2 && h('div.note',
+                h('p', 'It has failed more than once. Usually that\'s the connection:'),
+                h('ul', h('li', 'Use a shorter cable, or a different one.'),
+                  h('li', 'Plug straight into the computer, not a hub or a keyboard.'),
+                  h('li', 'Try another USB port.'))),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => go(installing, secs) }, 'Try again')));
+        return;
+    }
+    log(`-- install done (simulated): ${S.program}`);
+    // Update or fresh install, the board says what comes next: whether it
+    // needs a network is its to know, not the page's to assume.
+    go(wifiStart);
+}
+
+// --- Step 8: Wi-Fi ------------------------------------------------------------
+
+// The board after install: the real one over its serial port, or a stand-in
+// for a simulated board. Same methods either way (provision.js, sim.js).
+function newDevice() {
+    if (!S.simulated) return new SerialDevice(S.port, { onLog: log });
+    const p = programById(S.program);
+    const build = M.buildFor(p, S.facts);
+    return new SimDevice({
+        chip: S.facts.chip, project: p.id, version: build.version || 'dev',
+        wifi: $('dev-wifi').value, server: $('dev-server').value, onLog: log,
+        hasNetwork: S.action === 'update',
+    });
+}
+
+// How long a board may say "connecting" before the page says it's stuck. A
+// board with a network stored keeps trying it before it gives up and waits
+// for a new one.
+const CONNECTING_MS = 60000;
+
+async function closeDevice() {
+    const d = S.device;
+    S.device = null;
+    if (d) await d.close();
+}
+
+// Opens the board and asks it until it knows: provisioning (wants a network:
+// the Wi-Fi steps), registered (online: its link), or still connecting to the
+// network it has, which it may be for a while after it starts.
+async function wifiStart() {
+    show('wifi', h('h1', 'Starting the board'), h('p.muted', 'Waiting for it to start its new program...'));
+    await closeDevice();
+    S.device = newDevice();
+    const until = Date.now() + CONNECTING_MS;
+    let hello;
+    try {
+        await S.device.open();
+        for (;;) {
+            hello = await S.device.hello();
+            log(`-- setup: ${hello.project} ${hello.version}, ${hello.state}`);
+            if (hello.state === 'provisioning' || (hello.state === 'registered' && hello.url)
+                || Date.now() > until) break;
+            show('wifi', h('h1', 'Starting the board'),
+                h('p.muted', 'It is connecting to the Wi-Fi it already knows...'));
+            await new Promise((r) => setTimeout(r, 2000));
+        }
+    } catch (e) {
+        log(`-- setup: ${e.message}`);
+        await closeDevice();
+        noSetup(e);
+        return;
+    }
+    if (hello.state === 'provisioning') { go(wifiScan); return; }
+    if (hello.state === 'registered') { go(done, hello.url); return; }
+    show('wifi', h('h1', 'The board can\'t get online'),
+        h('p', 'It has been trying the Wi-Fi it knows for a minute. If that network has changed or is out of '
+            + 'range, the board stops trying after a few minutes and asks for a new one.'),
+        h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Check again')));
+}
+
+// The board's port wouldn't open, or the program on it didn't answer.
+function noSetup(e) {
+    const portTrouble = !(e instanceof ProvisionError);
+    show('wifi', h('h1', portTrouble ? 'Couldn\'t open the board\'s port' : 'The board didn\'t answer'),
+        portTrouble
+            ? h('p', 'Something else may have it open: a serial monitor, or another tab. Close it and try again.')
+            : h('p', 'Its program doesn\'t seem to support setup over USB. Programs installed from this page do.'),
+        !portTrouble && h('p.small.muted', 'While installing is simulated, the board still runs what it had before.'),
+        h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Try again')),
+        h('p.small.muted', String(e.message || e)));
+}
+
+async function wifiScan() {
+    show('wifi', h('h1', 'Which Wi-Fi should it join?'), h('p.muted', 'The board is looking for networks...'));
+    let nets;
+    try {
+        nets = (await S.device.scan()).sort((a, b) => b.rssi - a.rssi);
+    } catch (e) {
+        log(`-- scan: ${e.message}`);
+        show('wifi', h('h1', 'The board couldn\'t look for networks'),
+            h('p.small.muted', String(e.message || e)),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiScan) }, 'Try again')));
+        return;
+    }
+    const bars = (rssi) => (rssi > -55 ? 'strong' : rssi > -70 ? 'good' : 'weak');
+    show('wifi', h('h1', 'Which Wi-Fi should it join?'),
+        h('p.muted', 'These are the networks the board can see.'),
+        h('ul.networks', nets.map((n) => h('li', h('button', { type: 'button', onclick: () => go(wifiPassword, n) },
+            h('span', n.ssid), h('span.bars', bars(n.rssi) + (n.auth === 'open' ? ', open' : '')))))),
+        h('div.actions',
+            h('button.link', { type: 'button', onclick: () => go(wifiHidden) }, 'My network isn\'t listed'),
+            h('button.link', { type: 'button', onclick: () => go(wifiScan) }, 'Look again')));
+}
+
+function wifiHidden() {
+    const ssid = h('input', { id: 'ssid', autocomplete: 'off', spellcheck: 'false' });
+    show('wifi', backLink(),
+        h('h1', 'Not in the list?'),
+        h('p', 'The board can only join 2.4 GHz Wi-Fi. Many routers show a 5 GHz network under the same name, '
+            + 'or a name of its own, and the board can\'t see that one. If yours is 5 GHz only, turn on the router\'s '
+            + '2.4 GHz band, or use a phone\'s hotspot.'),
+        h('p', 'Or, if the network is hidden, type its name:'),
+        h('div.field', h('label', { for: 'ssid' }, 'Network name'), ssid),
+        h('div.actions', h('button.primary', { type: 'button',
+            onclick: () => ssid.value.trim() && go(wifiPassword, { ssid: ssid.value.trim(), auth: 'wpa2' }) }, 'Next')));
+}
+
+// What WPA2 takes: 8 to 63 characters, or 64 hex digits. The firmware
+// refuses anything else; saying so here saves a round trip.
+const passwordOk = (p) => (p.length >= 8 && p.length <= 63) || /^[0-9a-fA-F]{64}$/.test(p);
+
+function wifiPassword(net) {
+    if (net.auth === 'enterprise') {
+        show('wifi', backLink(), h('h1', `${net.ssid} needs a username and certificate`),
+            h('p', 'Networks like this (at work, on campus) aren\'t supported. Pick another, or use a phone\'s hotspot.'));
+        return;
+    }
+    const pass = h('input', { id: 'pass', type: 'password', autocomplete: 'off' });
+    const problem = h('p.small', { role: 'alert' });
+    const send = () => {
+        if (net.auth !== 'open' && !passwordOk(pass.value)) {
+            problem.textContent = 'A Wi-Fi password is 8 to 63 characters.';
+            return;
+        }
+        go(provisioning, net, net.auth === 'open' ? '' : pass.value);
+    };
+    show('wifi', backLink(),
+        h('h1', net.ssid),
+        net.auth === 'open'
+            ? h('p', 'An open network: no password. Some open networks want a login page first, which the board can\'t use.')
+            : [h('div.field', h('label', { for: 'pass' }, 'Password'), pass), problem,
+               h('p.small.muted', 'Your password goes over the USB cable to the board, and nowhere else.')],
+        h('div.actions', h('button.primary', { type: 'button', onclick: send }, 'Join')));
+    if (net.auth !== 'open') {
+        pass.focus();
+        pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+    }
+}
+
+// By the firmware's reason codes (provision.js), for the Wi-Fi stage.
+const WIFI_REASONS = {
+    no_ap: ['Couldn\'t find that network',
+            'It\'s out of range, or 5 GHz only. Move the board closer, or turn on your router\'s 2.4 GHz band.'],
+    auth: ['The password was rejected', 'Check it and try again. Passwords are case-sensitive.'],
+    security: ['The network\'s security doesn\'t match',
+               'It uses a kind of security the board can\'t join, or changed since the board looked. Try another network.'],
+    no_ip: ['Joined, but the router gave it no address', 'Some guest and hotel networks do this. Try another network.'],
+    failed: ['Couldn\'t join that network', 'Try again, or move the board closer to the router.'],
+    no_answer: ['The board stopped answering', 'Unplug it, plug it back in, and start again.'],
+};
+
+async function provisioning(net, password) {
+    S.ssid = net.ssid;
+    const list = h('ul.found');
+    const step = (text, pending) => list.append(h(pending ? 'li.pending' : 'li', text));
+    show('wifi', h('h1', 'Connecting'), list,
+        h('p.small.muted', 'This can take up to half a minute, longer if the network is hard to reach.'));
+    step(`Joining ${net.ssid}...`, true);
+    try {
+        const url = await S.device.set({ profile: S.board.profile, wifi: { ssid: net.ssid, pass: password } },
+            (ev) => {
+                const last = list.lastElementChild;
+                if (ev.ev === 'wifi' && ev.state === 'joined') {
+                    last.className = '';
+                    last.textContent = `Joined ${net.ssid}`;
+                    step('On your Wi-Fi, connecting to bitba.ng...', true);
+                } else if (ev.ev === 'server' && ev.state === 'registered') {
+                    last.className = '';
+                    last.textContent = 'Connected to bitba.ng';
+                }
+            });
+        go(done, url);
+    } catch (e) {
+        if (!(e instanceof ProvisionError)) throw e;
+        log(`-- setup: ${e.message}`);
+        if (e.stage === 'device') {
+            show('wifi', h('h1', 'The board refused that'),
+                h('p', e.reason === 'not_provisioning' ? 'It already has a network and isn\'t waiting for one.'
+                    : e.reason === 'busy' ? 'It is still trying the last network. Wait a moment and try again.'
+                    : 'Something about the request didn\'t suit it.'),
+                h('p.small.muted', `(${e.reason})`),
+                h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Start again')));
+            return;
+        }
+        if (e.stage === 'server') {
+            show('wifi', h('h1', 'Your network may block BitBang'),
+                h('p', `The board joined ${net.ssid} but can't reach bitba.ng. Some networks block it: try another, `
+                    + 'such as a phone\'s hotspot.'),
+                h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiScan) }, 'Pick another network')));
+            return;
+        }
+        const [title, text] = WIFI_REASONS[e.reason] || ['Couldn\'t join that network', e.reason];
+        show('wifi', h('h1', title), h('p', text),
+            h('div.actions',
+                h('button.primary', { type: 'button', onclick: () => go(wifiPassword, net) }, 'Try again'),
+                h('button', { type: 'button', onclick: () => go(wifiScan) }, 'Pick another network')));
+    }
+}
+
+// --- Step 10: the link ----------------------------------------------------------
+
+function done(url) {
+    const p = programById(S.program);
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    show('done',
+        h('h1', S.action === 'update' ? `Updated: ${p.name} is online` : 'Your board is online'),
+        h('div.done-grid',
+            h('div.qr', { html: qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }) }),
+            h('div',
+                h('p', h('b', 'Scan this with your phone.')),
+                h('p', 'Or ', h('a', { href: url, target: '_blank', rel: 'noopener' }, 'open it here'), ':'),
+                h('p.url', url),
+                h('div.note', 'Anyone with this link can use the board. Share it like a key.'),
+                h('h2', 'Try first'),
+                h('p', p.first))),
+        h('h2', 'What next'),
+        h('ul',
+            h('li', 'The examples, and what else the board can run.'),
+            h('li', 'The SDK, to make your own.')),
+        h('div.actions', h('button', { type: 'button', onclick: restart }, 'Set up another board')));
+}
+
+// --- Developer panel ----------------------------------------------------------
+
+function devUpdate() {
+    if ($('dev').hidden) return;
+    $('dev-factsout').textContent = S.facts ? JSON.stringify(S.facts, null, 1) : '(no board read yet)';
+    $('dev-plan').textContent = S.facts ? JSON.stringify(M.plan(S.catalog, S.facts, S.answers), null, 1) : '';
+}
+
+async function devInit() {
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (!local && !new URLSearchParams(location.search).has('dev')) return;
+    $('dev').hidden = false;
+    $('dev').open = true;
+    const names = Object.keys(await (await fetch(FIXTURES_URL + 'expect.json')).json());
+    $('dev-fixture').replaceChildren(...names.map((n) => h('option', { value: n }, n.replace(/\.json$/, ''))));
+    const simulate = (facts) => {
+        restart();
+        S.simulated = true;
+        S.facts = facts;
+        go(reading);
+    };
+    $('dev-sim').onclick = async () => simulate(await (await fetch(FIXTURES_URL + $('dev-fixture').value)).json());
+    $('dev-paste').onclick = () => {
+        try { simulate(JSON.parse($('dev-facts').value)); }
+        catch (e) { alert('Not a facts record: ' + e.message); }
+    };
+}
+
+// --- Start ----------------------------------------------------------------------
+
+for (const screen of [reading, backup, installing, wifiStart, provisioning]) TRANSIENT.add(screen);
+
+$('savelog').onclick = () => download(`bitbang-install-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`,
+    new Blob([$('log').textContent], { type: 'text/plain' }));
+
+$('banner').hidden = false;
+$('banner').textContent = 'Preview: this page reads your board for real, but doesn\'t write to it yet. '
+    + 'The install and Wi-Fi steps are simulated.';
+
+try {
+    S.catalog = await (await fetch(CATALOG_URL)).json();
+} catch (e) {
+    $('main').replaceChildren(h('div.error', h('strong', 'Couldn\'t load the catalog. '),
+        `Run ./check.sh to build ${CATALOG_URL}. (${e.message})`));
+    throw e;
+}
+await devInit();
+go(start);

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--
+    The BitBang web installer (bitbang-docs web-installer.md). Detection is
+    real; the write (step 7) and the device's side of Wi-Fi setup (8-10) are
+    simulated until there are published builds and firmware that speaks the
+    provisioning protocol. Serve the repository with ../serve.sh and open
+    /web/; run ../check.sh first, since this loads ../dist/catalog.json.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install BitBang</title>
+<link rel="stylesheet" href="installer.css">
+</head>
+<body>
+<header class="top">
+    <div class="brand">BitBang</div>
+    <ol class="steps" id="steps" aria-label="Progress"></ol>
+</header>
+<div class="preview-banner" id="banner" hidden></div>
+<main id="main" aria-live="polite"></main>
+<details class="log" id="logbox">
+    <summary>Log <span class="muted">(send this with a bug report)</span></summary>
+    <div class="log-actions"><button class="link" id="savelog" type="button">Save log</button></div>
+    <pre id="log"></pre>
+</details>
+<details class="dev" id="dev" hidden>
+    <summary>Developer</summary>
+    <div class="dev-grid">
+        <label>Simulate a board
+            <select id="dev-fixture"></select></label>
+        <button type="button" id="dev-sim">Start with it</button>
+        <label>Install
+            <select id="dev-install">
+                <option value="ok">succeeds</option>
+                <option value="fail_once">fails once, then succeeds</option>
+                <option value="fail">always fails</option>
+            </select></label>
+        <label>Wi-Fi (simulated board)
+            <select id="dev-wifi">
+                <option value="ok">joins</option>
+                <option value="no_ap">network not found</option>
+                <option value="auth">wrong password</option>
+                <option value="security">security doesn't match</option>
+                <option value="no_ip">no address</option>
+                <option value="failed">could not connect</option>
+            </select></label>
+        <label>Server (simulated board)
+            <select id="dev-server">
+                <option value="ok">reachable</option>
+                <option value="blocked">blocked by the network</option>
+            </select></label>
+        <label class="wide">Or paste a facts record
+            <textarea id="dev-facts" rows="4" placeholder='{"facts_version": 1, ...}'></textarea></label>
+        <button type="button" id="dev-paste">Start with pasted record</button>
+    </div>
+    <h3>Facts</h3>
+    <pre id="dev-factsout" class="json"></pre>
+    <h3>Plan (src/match.js)</h3>
+    <pre id="dev-plan" class="json"></pre>
+</details>
+<script type="module" src="app.js"></script>
+</body>
+</html>

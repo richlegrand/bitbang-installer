@@ -8,13 +8,21 @@ The design is `web-installer.md` in bitbang-docs.
 
 ## Layout
 
+- `web/` -- the installer page: the flow (`app.js`), reading the board
+  (`device.js`), setting it up over its serial port (`provision.js`, the
+  protocol bitbang-esp32's `bb_serial.c` speaks), and stand-ins (`sim.js`):
+  the write, until there are published builds, and a device for a simulated
+  board. Reading the board and Wi-Fi setup are real; the write is simulated,
+  so the board keeps the program it had. On localhost (or with `?dev`) a Developer panel
+  starts the flow from a fixture or a pasted facts record instead of a board,
+  picks which failure the simulation reports, and shows the facts and the
+  plan -- the design's preview page.
 - `spike/` -- the detection spike (design, *Order of work*, 1): reads a board
-  into a facts record and writes nothing. `spike/serve.sh` serves it on
-  `http://localhost:8765` (localhost is a secure context, which Web Serial
-  needs).
-- `spike/vendor/esptool-js-0.7.1/` -- esptool-js from npm, Apache-2.0, with its
-  LICENSE. Vendored at a pinned version, not loaded from a CDN, since it writes
-  to people's hardware.
+  into a facts record and writes nothing.
+- `vendor/` -- third-party code, vendored at pinned versions, not loaded from a
+  CDN, since the page writes to people's hardware: esptool-js 0.7.1 from npm
+  (Apache-2.0, with its LICENSE) and qrcode-generator 2.0.4 (`qrcode.mjs`,
+  MIT, license in its header).
 - `catalog/` -- the boards and programs (design, *The catalog*); see its
   README.
 - `src/match.js` -- matching: facts record and catalog in, what the page
@@ -26,6 +34,13 @@ The design is `web-installer.md` in bitbang-docs.
 - `tests/` -- `run.js`, the matching tests (gjs or Node), and
   `test_build.py`, which breaks the catalog one way at a time and expects the
   build to refuse it.
+
+## Running
+
+    ./check.sh            # builds dist/catalog.json, which the page loads
+    ./serve.sh            # http://localhost:8765/web/ (and /spike/)
+
+localhost is a secure context, which Web Serial needs.
 
 ## Checking
 
