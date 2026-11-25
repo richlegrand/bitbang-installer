@@ -1,0 +1,46 @@
+{
+  "esp32s3-eye.json": {
+    "block": null,
+    "table": "ota_8mb",
+    "installed_table": "ota_8mb",
+    "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
+    "candidates": [
+      { "board": "esp32s3-cam", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "esp32s3-eye", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "xiao-esp32s3-sense", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32s3", "programs": ["hello", "repl"], "default": "hello", "preselect": "hello" }
+    ]
+  },
+  "xiao-esp32s3-sense.json": {
+    "block": null,
+    "table": "ota_8mb",
+    "installed_table": "ota_8mb",
+    "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
+    "candidates": [
+      { "board": "esp32s3-cam", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "esp32s3-eye", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "xiao-esp32s3-sense", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32s3", "programs": ["hello", "repl"], "default": "hello", "preselect": "hello" }
+    ]
+  },
+  "esp32s3-cam.json": {
+    "block": null,
+    "table": "ota_8mb",
+    "installed_table": "ota_8mb",
+    "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
+    "candidates": [
+      { "board": "esp32s3-cam", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32s3", "programs": ["hello", "repl"], "default": "hello", "preselect": "hello" }
+    ]
+  },
+  "esp32-cam-ai-thinker-mb.json": {
+    "block": null,
+    "table": "ota_4mb",
+    "installed_table": null,
+    "installed": null,
+    "candidates": [
+      { "board": "esp32-cam-ai-thinker", "programs": ["camera"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32", "programs": [], "default": null, "preselect": null }
+    ]
+  }
+}

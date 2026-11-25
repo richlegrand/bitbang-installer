@@ -1,0 +1,45 @@
+# Catalog
+
+The boards and programs the installer knows (bitbang-docs `web-installer.md`,
+*The catalog*). One file per entry; `../tools/build_catalog.py` validates them
+and writes `dist/catalog.json`, the one file the page loads. `../check.sh`
+runs that and the tests.
+
+- `boards/<id>.json`, with its photo beside it as `<id>.jpg`
+- `programs/<id>.json`
+- `chips.json` -- families: display name, bootloader offset
+- `tables.json` -- the partition tables the installer writes, as in
+  bitbang-esp32 `partitions/`
+- `usb.json` -- the port chooser's USB IDs
+- `schema/` -- JSON Schema for each
+
+## Beyond the design's examples
+
+- **`projects`** on a program: the app description `project_name` values that
+  mean it is installed. Today's firmware says `bitbang_camera`; once programs
+  are named for their catalog ids (*Firmware requirements*, 6), the id joins
+  the list and the old name stays, for boards already out there.
+- **`min_revision` and `psram_mode`** on a build: what the image was built for.
+  The S3 images are built for octal PSRAM (`CONFIG_SPIRAM_MODE_OCT`), which a
+  quad-PSRAM S3 (an N8R2, say) can't run; an ESP32 image built with
+  `esp32_rev3` refuses to boot below v3.0. A board whose facts say otherwise
+  isn't offered the build; unknown facts agree.
+- **Generic boards** are not files: `generic-<chip>` is made by the matcher for
+  every supported family, with no pins and only what detection saw (PSRAM,
+  when the eFuses know it).
+
+## Not real yet
+
+- **Builds are unpublished.** `version`, `url` and `sha256` are null, and the
+  build reports each as a warning; `--release` makes them errors, and
+  downloads and checks each once they are set. Sizes are from local builds
+  (Nov 2026) so the slot check has something to check.
+- **No photos.** `--release` requires one per board.
+- **Profile values are proposals** for the firmware side (*Order of work*, 3):
+  `camera.board` is one of `s3-eye`, `xiao-s3`, `ai-thinker`; `mic.board` is
+  `s3-eye` or `none` (the S3-CAM has no microphone, and the S3 image's build
+  default drives the S3-EYE's mic pins); `led.pin` and `led.active_low` as
+  `hello` would use them. The firmware decides the names.
+- **No ESP32 build of `hello` or `repl`**, so the generic ESP32 board is
+  offered nothing (`fixtures/expect.json` says so). Whether they run without
+  PSRAM is to measure.

@@ -1,0 +1,16 @@
+{
+  "id": "esp32s3-cam",
+  "name": "ESP32-S3-CAM (Freenove-style)",
+  "status": "active",
+  "tested": "2026-11-12",
+  "photo": null,
+  "match": { "chip": "esp32s3", "psram_mb": 8 },
+  "has": ["camera", "psram"],
+  "profile": {
+    "camera.board": "s3-eye",
+    "mic.board": "none"
+  },
+  "questions": [],
+  "recommended": null,
+  "buy": {}
+}

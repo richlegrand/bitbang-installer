@@ -1,0 +1,20 @@
+{
+  "ota_4mb": {
+    "flash_mb": 4,
+    "partitions": [
+      { "label": "nvs",     "offset": "0x9000",   "size": "0x15000" },
+      { "label": "otadata", "offset": "0x1e000",  "size": "0x2000" },
+      { "label": "ota_0",   "offset": "0x20000",  "size": "0x1f0000" },
+      { "label": "ota_1",   "offset": "0x210000", "size": "0x1f0000" }
+    ]
+  },
+  "ota_8mb": {
+    "flash_mb": 8,
+    "partitions": [
+      { "label": "nvs",     "offset": "0x9000",   "size": "0x15000" },
+      { "label": "otadata", "offset": "0x1e000",  "size": "0x2000" },
+      { "label": "ota_0",   "offset": "0x20000",  "size": "0x300000" },
+      { "label": "ota_1",   "offset": "0x320000", "size": "0x300000" }
+    ]
+  }
+}

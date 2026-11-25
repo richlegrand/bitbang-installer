@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "usb.schema.json",
+  "title": "USB IDs the port chooser offers (web-installer.md, USB IDs)",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["vid", "pid", "kind", "name"],
+    "properties": {
+      "vid": { "type": "string", "pattern": "^[0-9a-f]{4}$" },
+      "pid": { "oneOf": [{ "type": "null" },
+                         { "type": "string", "pattern": "^[0-9a-f]{4}$" }] },
+      "kind": { "enum": ["usb-serial-jtag", "usb-otg", "uart-bridge"] },
+      "name": { "type": "string", "minLength": 1 }
+    }
+  }
+}

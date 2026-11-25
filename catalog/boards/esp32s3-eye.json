@@ -1,0 +1,16 @@
+{
+  "id": "esp32s3-eye",
+  "name": "Espressif ESP32-S3-EYE",
+  "status": "active",
+  "tested": "2026-11-24",
+  "photo": null,
+  "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
+  "has": ["camera", "mic", "display", "sdcard", "psram"],
+  "profile": {
+    "camera.board": "s3-eye",
+    "mic.board": "s3-eye"
+  },
+  "questions": [],
+  "recommended": null,
+  "buy": {}
+}

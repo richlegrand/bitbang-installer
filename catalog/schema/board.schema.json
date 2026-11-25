@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "board.schema.json",
+  "title": "A board the installer knows (web-installer.md, The catalog, Boards)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "status", "tested", "photo", "match", "has",
+               "profile", "questions", "recommended", "buy"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["active", "discontinued"] },
+    "tested": { "oneOf": [{ "type": "null" },
+                          { "type": "string", "format": "date",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }] },
+    "photo": { "$ref": "#/$defs/photo" },
+    "match": {
+      "description": "Facts only. A fact the record has as null doesn't exclude the board.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chip"],
+      "properties": {
+        "chip": { "$ref": "#/$defs/chip" },
+        "flash_mb": { "enum": [2, 4, 8, 16, 32] },
+        "psram_mb": { "enum": [0, 2, 4, 8, 16, 32] }
+      }
+    },
+    "has": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/capability" }
+    },
+    "profile": {
+      "description": "BitBang settings the installer writes at provisioning (Board profile).",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" },
+      "additionalProperties": { "type": ["string", "integer", "boolean"] }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "photo", "if_no"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "text": { "type": "string", "minLength": 1 },
+          "photo": { "$ref": "#/$defs/photo" },
+          "if_no": {
+            "description": "A question can only remove capabilities, never add one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["remove"],
+            "properties": {
+              "remove": { "type": "array", "minItems": 1, "uniqueItems": true,
+                          "items": { "$ref": "#/$defs/capability" } }
+            }
+          }
+        }
+      }
+    },
+    "recommended": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
+    "buy": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]{2}$" },
+      "additionalProperties": { "type": "string", "pattern": "^https://" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "chip": { "type": "string", "pattern": "^esp32[a-z0-9]*$" },
+    "photo": { "oneOf": [{ "type": "null" },
+                         { "type": "string", "pattern": "^[a-z0-9-]+\\.(jpg|png|webp)$" }] },
+    "capability": {
+      "description": "The fixed vocabulary. A new capability is a schema change, reviewed like code.",
+      "enum": ["camera", "mic", "speaker", "led", "rgb-led", "button",
+               "display", "sdcard", "psram"]
+    }
+  }
+}

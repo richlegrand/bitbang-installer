@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tables.schema.json",
+  "title": "Partition tables the installer writes (bitbang-esp32 partitions/)",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": { "pattern": "^[a-z0-9_]+$" },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["flash_mb", "partitions"],
+    "properties": {
+      "flash_mb": { "enum": [2, 4, 8, 16, 32] },
+      "partitions": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "offset", "size"],
+          "properties": {
+            "label": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+            "offset": { "type": "string", "pattern": "^0x[0-9a-f]+$" },
+            "size": { "type": "string", "pattern": "^0x[0-9a-f]+$" }
+          }
+        }
+      }
+    }
+  }
+}

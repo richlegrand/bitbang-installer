@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "chips.schema.json",
+  "title": "Chip families: display names and bootloader offsets",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": { "$ref": "board.schema.json#/$defs/chip" },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["name", "bootloader"],
+    "properties": {
+      "name": { "type": "string", "minLength": 1 },
+      "bootloader": { "type": "string", "pattern": "^0x[0-9a-f]+$" }
+    }
+  }
+}

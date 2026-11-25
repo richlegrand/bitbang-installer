@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Each check in tools/build_catalog.py rejects what it is meant to.
+
+Copies catalog/ to a temporary directory, breaks one thing, runs the build on
+the copy, and expects it to fail with a message naming the problem. Run by
+./check.sh.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "tools" / "build_catalog.py"
+
+
+def edit(rel, fn):
+    """A breakage: load catalog/<rel>, let fn change it, write it back."""
+    def apply(d):
+        p = d / rel
+        doc = json.loads(p.read_text())
+        fn(doc)
+        p.write_text(json.dumps(doc))
+    return apply
+
+
+def setp(path, value):
+    def fn(doc):
+        *keys, last = path
+        for k in keys:
+            doc = doc[k]
+        doc[last] = value
+    return fn
+
+
+def rename(rel, to):
+    def apply(d):
+        (d / rel).rename(d / to)
+    return apply
+
+
+CASES = [
+    ("unknown capability", edit("boards/esp32s3-eye.json", setp(["has"], ["camera", "laser"])),
+     "'laser' is not one of"),
+    ("unknown field", edit("boards/esp32s3-eye.json", setp(["colour"], "red")),
+     "Additional properties are not allowed"),
+    ("id not the file name", rename("boards/esp32s3-eye.json", "boards/s3eye.json"),
+     "is not the file name"),
+    ("chip not in chips.json", edit("boards/esp32s3-eye.json", setp(["match", "chip"], "esp32x9")),
+     "is not in chips.json"),
+    ("bad profile key", edit("boards/esp32s3-eye.json", setp(["profile", "CameraBoard"], "x")),
+     "does not match"),
+    ("question removes what the board lacks",
+     edit("boards/xiao-esp32s3-sense.json",
+          setp(["questions", 0, "if_no", "remove"], ["display"])),
+     "which the board doesn't have"),
+    ("missing photo file", edit("boards/esp32s3-eye.json", setp(["photo"], "esp32s3-eye.jpg")),
+     "photo esp32s3-eye.jpg is missing"),
+    ("recommended not a program", edit("boards/esp32s3-eye.json", setp(["recommended"], "nope")),
+     "recommended nope is not a program"),
+    ("build too big for the 4 MB slot",
+     edit("programs/camera.json", setp(["builds", "esp32", "size"], 0x1f0000 - 1000)),
+     "leaves less than 64 KB"),
+    ("same project in two programs", edit("programs/hello.json", setp(["projects"], ["bitbang_camera"])),
+     "project bitbang_camera also names"),
+    ("replaced_by on an active program", edit("programs/hello.json", setp(["replaced_by"], "camera")),
+     "isn't retired"),
+    ("replaced_by to nothing",
+     lambda d: (edit("programs/hello.json", setp(["status"], "retired"))(d),
+                edit("programs/hello.json", setp(["replaced_by"], "gone"))(d)),
+     "replaced_by gone is not a program"),
+    ("replaced_by loop",
+     lambda d: [edit(f"programs/{a}.json", setp(["status"], "retired"))(d) or
+                edit(f"programs/{a}.json", setp(["replaced_by"], b))(d)
+                for a, b in (("hello", "repl"), ("repl", "hello"))],
+     "chain loops"),
+    ("overlapping partitions",
+     edit("tables.json", setp(["ota_4mb", "partitions", 3, "offset"], "0x200000")),
+     "overlaps"),
+    ("table past its flash",
+     edit("tables.json", setp(["ota_4mb", "partitions", 3, "size"], "0x200000")),
+     "end past 4 MB"),
+    ("usb ID twice",
+     edit("usb.json", lambda doc: doc.append(dict(doc[2]))),
+     "listed twice"),
+    ("bad sha256", edit("programs/camera.json", setp(["builds", "esp32", "sha256"], "abc")),
+     "sha256: 'abc' is not valid"),
+]
+
+
+def run(catalog_dir, out, *extra):
+    return subprocess.run([sys.executable, str(BUILD), "--catalog", str(catalog_dir),
+                           "--out", str(out), *extra],
+                          capture_output=True, text=True)
+
+
+def main():
+    failed = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        r = run(ROOT / "catalog", tmp / "ok.json")
+        if r.returncode != 0:
+            print(f"FAIL the catalog as it is doesn't build:\n{r.stdout}")
+            return 1
+        for name, breakage, want in CASES:
+            d = tmp / "c"
+            shutil.rmtree(d, ignore_errors=True)
+            shutil.copytree(ROOT / "catalog", d)
+            breakage(d)
+            out = tmp / "out.json"
+            out.unlink(missing_ok=True)
+            r = run(d, out)
+            if r.returncode == 0 or want not in r.stdout or out.exists():
+                failed += 1
+                print(f"FAIL {name}: exit {r.returncode}, wanted {want!r} in:\n{r.stdout}")
+        r = run(ROOT / "catalog", tmp / "rel.json", "--release")
+        if r.returncode == 0 or "no photo" not in r.stdout or "not published" not in r.stdout:
+            failed += 1
+            print(f"FAIL --release accepted a catalog with no photos or builds:\n{r.stdout}")
+    total = len(CASES) + 2
+    print(f"{total - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
