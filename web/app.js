@@ -32,6 +32,7 @@ const S = {
     device: null,
     ssid: null,
     written: false,       // the install has begun: what was read no longer holds
+    busy: false,          // writing or backing up: the step bar is still meanwhile
 };
 
 const STEPS = [
@@ -99,15 +100,16 @@ function show(stepId, ...content) {
 }
 
 // The step bar. A finished step is a link back to where we were in it, with
-// the choices made there kept. Connect starts over. Once the install has
-// begun, the steps before it are closed: the board has changed under them.
+// the choices made there kept. Connect starts over, from any step. Once the
+// install has begun, what was read about the board no longer holds, so a step
+// before it reads the board again first (rereadTo).
 function renderSteps(stepId) {
     const at = STEPS.findIndex(([id]) => id === stepId);
     const installAt = STEPS.findIndex(([id]) => id === 'install');
     $('steps').replaceChildren(...STEPS.map(([id, label], i) => {
         const cls = i === at ? '.now' : i < at ? '.done' : '';
-        const open = i < at && (!S.written || i > installAt) && (id === 'connect' || stepTarget(id) >= 0);
-        if (!open) return h(`li${cls}`, label);
+        const open = i < at && (id === 'connect' || (S.written && i < installAt) || stepTarget(id) >= 0);
+        if (!open || S.busy) return h(`li${cls}`, label);
         return h(`li${cls}`, h('button.steplink', { type: 'button', onclick: () => jumpTo(id) }, label));
     }));
 }
@@ -121,10 +123,24 @@ function stepTarget(stepId) {
 
 function jumpTo(stepId) {
     if (stepId === 'connect') { restart(); return; }
+    const installAt = STEPS.findIndex(([id]) => id === 'install');
+    if (S.written && STEPS.findIndex(([id]) => id === stepId) < installAt) { rereadTo(stepId); return; }
     const i = stepTarget(stepId);
     if (i < 0) return;
     history.length = i + 1;
     history[i].screen(...history[i].args);
+}
+
+// Back to a step before the install, after it: the same port, read again,
+// then that step -- with the same board, if it is still a candidate, for any
+// step after the board pick.
+async function rereadTo(stepId) {
+    const resume = { step: stepId, board: S.board && S.board.id, answers: S.answers };
+    await closeDevice();
+    Object.assign(S, { plan: null, board: null, answers: {}, action: 'fresh', actionPicked: false,
+                       backup: false, program: null, installFailures: 0, written: false });
+    history.length = 0;
+    go(reading, resume);
 }
 
 // Moves to a screen, remembering where we were for Back.
@@ -146,7 +162,7 @@ function restart() {
     Object.assign(S, { simulated: false, port: null, manual: false, facts: null, plan: null,
                        board: null, answers: {}, action: 'fresh', backup: false, program: null,
                        installFailures: 0, device: null, ssid: null, written: false,
-                       actionPicked: false });
+                       actionPicked: false, busy: false });
     history.length = 0;
     go(start);
 }
@@ -233,7 +249,8 @@ function noPort(showAll) {
 
 // --- Steps 2 and 3: reach the ROM and read the board -----------------------
 
-async function reading() {
+// `resume`, from rereadTo: the step to go on to, and the board chosen before.
+async function reading(resume) {
     const found = h('ul.found');
     const pending = h('li.pending', 'Connecting to the board...');
     found.append(pending);
@@ -262,6 +279,13 @@ async function reading() {
     if (!S.plan.candidates.length) { blocked({ code: 'chip_unknown' }); return; }
     pending.remove();
     go(chooseBoard);
+    const again = resume && resume.step !== 'board' && boardsInPlan().find((b) => b.id === resume.board);
+    if (again) {
+        S.board = again;
+        S.answers = resume.answers;
+        go(afterBoard);
+        if (resume.step === 'program') go(program);
+    }
 }
 
 async function simulatedRead(onStep) {
@@ -484,6 +508,7 @@ function program() {
 async function backup() {
     const bar = h('div');
     const text = h('p.muted', 'Starting...');
+    S.busy = true;
     show('install', h('h1', 'Saving a backup'), h('p', 'Reading the whole flash. Nothing is changed.'),
         h('div.progress', bar), text);
     if (S.simulated) {
@@ -492,6 +517,7 @@ async function backup() {
             bar.style.width = `${i * 5}%`;
         }
         text.textContent = 'Simulated board: no file saved.';
+        S.busy = false;
         setTimeout(() => go(install), 800);
         return;
     }
@@ -508,6 +534,7 @@ async function backup() {
         });
         const name = `${S.facts.chip}-backup-${new Date().toISOString().slice(0, 10)}.bin`;
         download(name, new Blob([data], { type: 'application/octet-stream' }));
+        S.busy = false;
         show('install', h('h1', 'Backup saved'),
             h('p', 'Saved as ', h('code', name), '. To put it back later, with ',
               h('a', { href: 'https://docs.espressif.com/projects/esptool/', target: '_blank', rel: 'noopener' }, 'esptool'), ':'),
@@ -515,6 +542,7 @@ async function backup() {
             h('div.actions', h('button.primary', { type: 'button', onclick: () => go(install) }, 'Continue to install')));
     } catch (e) {
         log(String(e && e.stack || e));
+        S.busy = false;
         show('install', backLink(), h('h1', 'The backup didn\'t finish'),
             h('p', 'Nothing was changed on the board. ', String(e && e.message || e)),
             h('div.actions',
@@ -563,6 +591,7 @@ async function installing(secs) {
     const bar = h('div');
     const text = h('p.muted', 'Starting...');
     S.written = true;
+    S.busy = true;
     show('install', h('h1', 'Installing'), h('p', 'Keep the board plugged in.'), h('div.progress', bar), text);
     const t0 = performance.now();
     try {
@@ -576,6 +605,7 @@ async function installing(secs) {
             },
         });
     } catch (e) {
+        S.busy = false;
         S.installFailures++;
         log(`-- install failed: ${e.message}`);
         show('install',
@@ -590,6 +620,7 @@ async function installing(secs) {
             h('div.actions', h('button.primary', { type: 'button', onclick: () => go(installing, secs) }, 'Try again')));
         return;
     }
+    S.busy = false;
     log(`-- install done (simulated): ${S.program}`);
     // Update or fresh install, the board says what comes next: whether it
     // needs a network is its to know, not the page's to assume.
