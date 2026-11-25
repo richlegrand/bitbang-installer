@@ -35,11 +35,13 @@ runs that and the tests.
   downloads and checks each once they are set. Sizes are from local builds
   (Nov 2026) so the slot check has something to check.
 - **No photos.** `--release` requires one per board.
-- **Profile values are proposals** for the firmware side (*Order of work*, 3):
-  `camera.board` is one of `s3-eye`, `xiao-s3`, `ai-thinker`; `mic.board` is
-  `s3-eye` or `none` (the S3-CAM has no microphone, and the S3 image's build
-  default drives the S3-EYE's mic pins); `led.pin` and `led.active_low` as
-  `hello` would use them. The firmware decides the names.
+- **Profile values:** `camera.board` is the camera firmware's
+  (bitbang-esp32 `examples/bitbang_camera/main/board.c`): one of `s3-eye`,
+  `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the
+  ESP32 one. A board there is its camera pins and its microphone together,
+  so the S3-CAM is a board of its own (the S3-EYE's camera pins, no
+  microphone). `led.pin` and `led.active_low` are still proposals: nothing
+  reads them yet.
 - **No ESP32 build of `hello` or `repl`**, so the generic ESP32 board is
   offered nothing (`fixtures/expect.json` says so). Whether they run without
   PSRAM is to measure.

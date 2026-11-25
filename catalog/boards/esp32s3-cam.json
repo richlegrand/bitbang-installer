@@ -7,8 +7,7 @@
   "match": { "chip": "esp32s3", "psram_mb": 8 },
   "has": ["camera", "psram"],
   "profile": {
-    "camera.board": "s3-eye",
-    "mic.board": "none"
+    "camera.board": "s3-cam"
   },
   "questions": [],
   "recommended": null,
