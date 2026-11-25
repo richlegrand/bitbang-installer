@@ -7,8 +7,8 @@
   "needs": [],
   "projects": ["bitbang_repl"],
   "builds": {
-    "esp32s3": { "version": null, "url": null, "sha256": null,
-                 "size": 1597984, "min_flash_mb": 4, "psram_mode": "octal" }
+    "esp32s3": { "version": null, "bootloader": null, "app": null,
+                 "min_flash_mb": 4, "psram_mode": "octal" }
   },
   "first": "Type help at the prompt on the board's page.",
   "replaced_by": null

@@ -62,8 +62,25 @@ CASES = [
     ("recommended not a program", edit("boards/esp32s3-eye.json", setp(["recommended"], "nope")),
      "recommended nope is not a program"),
     ("build too big for the 4 MB slot",
-     edit("programs/camera.json", setp(["builds", "esp32", "size"], 0x1f0000 - 1000)),
+     edit("programs/camera.json", setp(["builds", "esp32", "app"],
+                                       {"url": "/firmware/big.bin", "sha256": "0" * 64,
+                                        "size": 0x1f0000 - 1000})),
      "leaves less than 64 KB"),
+    ("a file whose bytes aren't the catalog's",
+     edit("programs/camera.json", setp(["builds", "esp32", "app"],
+                                       {"url": "/firmware/here.bin", "sha256": "0" * 64,
+                                        "size": 5})),
+     "sha256 doesn't match"),
+    ("a file of the wrong size",
+     edit("programs/camera.json", setp(["builds", "esp32", "app"],
+                                       {"url": "/firmware/here.bin", "sha256": "0" * 64,
+                                        "size": 6})),
+     "5 bytes, catalog says 6"),
+    ("a file URL off /firmware/ and not https",
+     edit("programs/camera.json", setp(["builds", "esp32", "app"],
+                                       {"url": "http://example.com/a.bin", "sha256": "0" * 64,
+                                        "size": 5})),
+     "is not valid under any"),
     ("same project in two programs", edit("programs/hello.json", setp(["projects"], ["bitbang_camera"])),
      "project bitbang_camera also names"),
     ("replaced_by on an active program", edit("programs/hello.json", setp(["replaced_by"], "camera")),
@@ -86,21 +103,32 @@ CASES = [
     ("usb ID twice",
      edit("usb.json", lambda doc: doc.append(dict(doc[2]))),
      "listed twice"),
-    ("bad sha256", edit("programs/camera.json", setp(["builds", "esp32", "sha256"], "abc")),
-     "sha256: 'abc' is not valid"),
+    ("bad sha256", edit("programs/camera.json", setp(["builds", "esp32", "app"],
+                                                     {"url": "/firmware/a.bin", "sha256": "abc",
+                                                      "size": 1})),
+     "is not valid"),
 ]
+
+
+FIRMWARE = None    # the tests' own /firmware/, set in main
 
 
 def run(catalog_dir, out, *extra):
     return subprocess.run([sys.executable, str(BUILD), "--catalog", str(catalog_dir),
-                           "--out", str(out), *extra],
+                           "--out", str(out), "--firmware", str(FIRMWARE), *extra],
                           capture_output=True, text=True)
 
 
 def main():
+    global FIRMWARE
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
+        # One file, five bytes, for the cases that check a file's bytes. Not
+        # the real firmware/, so what's built locally can't change a result.
+        FIRMWARE = tmp / "firmware"
+        FIRMWARE.mkdir()
+        (FIRMWARE / "here.bin").write_bytes(b"hello")
         r = run(ROOT / "catalog", tmp / "ok.json")
         if r.returncode != 0:
             print(f"FAIL the catalog as it is doesn't build:\n{r.stdout}")

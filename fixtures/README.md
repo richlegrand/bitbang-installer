@@ -4,7 +4,7 @@ Facts records read by the detection spike on Nov 25 2026 (Chrome 152 on Linux,
 esptool-js 0.7.1), one per board, kept as recorded. See bitbang-docs
 `web-installer.md`, *What the spike found* and *Validation*.
 
-`expect.json` is what `src/match.js` must make of each with the catalog as it
+`expect.json` is what `web/match.js` must make of each with the catalog as it
 is: its candidate boards, and for each the programs offered, the default and
 what an update would preselect. `tests/run.js` checks it, and checks that
 every fixture has an entry. A catalog change that changes what a real board is

@@ -8,9 +8,12 @@
   "additionalProperties": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["flash_mb", "partitions"],
+    "required": ["flash_mb", "partitions", "bin"],
     "properties": {
       "flash_mb": { "enum": [2, 4, 8, 16, 32] },
+      "bin": {
+        "description": "The table as written at 0x8000 (gen_esp32part.py of bitbang-esp32 partitions/<name>.csv).",
+        "oneOf": [{ "type": "null" }, { "$ref": "program.schema.json#/$defs/file" }] },
       "partitions": {
         "type": "array",
         "minItems": 1,

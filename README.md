@@ -8,50 +8,64 @@ The design is `web-installer.md` in bitbang-docs.
 
 ## Layout
 
-- `web/` -- the installer page: the flow (`app.js`), reading the board
-  (`device.js`), setting it up over its serial port (`provision.js`, the
-  protocol bitbang-esp32's `bb_serial.c` speaks), and stand-ins (`sim.js`):
-  the write, until there are published builds, and a device for a simulated
-  board. Reading the board and Wi-Fi setup are real; the write is simulated,
-  so the board keeps the program it had. On localhost (or with `?dev`) a Developer panel
-  starts the flow from a fixture or a pasted facts record instead of a board,
-  picks which failure the simulation reports, and shows the facts and the
-  plan -- the design's preview page.
-- `spike/` -- the detection spike (design, *Order of work*, 1): reads a board
-  into a facts record and writes nothing.
-- `vendor/` -- third-party code, vendored at pinned versions, not loaded from a
-  CDN, since the page writes to people's hardware: esptool-js 0.7.1 from npm
-  (Apache-2.0, with its LICENSE) and qrcode-generator 2.0.4 (`qrcode.mjs`,
-  MIT, license in its header).
+- `web/` -- the page, exactly as deployed (bitba.ng serves it at `/setup/`):
+  - `app.js`, the flow; `match.js`, matching (facts record and catalog in,
+    what the page offers out; no DOM, no I/O, shared with the tests);
+    `device.js`, reading, backing up and writing the board; `provision.js`,
+    setting it up over its serial port (the protocol bitbang-esp32's
+    `bb_serial.c` speaks); `sim.js`, stand-ins for a simulated board and for
+    a program with no published image.
+  - `vendor/`, third-party code at pinned versions, not loaded from a CDN,
+    since the page writes to people's hardware: esptool-js 0.7.1 from npm
+    (Apache-2.0, with its LICENSE) and qrcode-generator 2.0.4 (`qrcode.mjs`,
+    MIT, license in its header).
+  - `catalog.json`, built from `catalog/` (not in git).
+
+  On localhost (or with `?dev`) a Developer panel starts the flow from a
+  fixture or a pasted facts record instead of a board, picks which failure the
+  simulation reports, and shows the facts and the plan -- the design's preview
+  page.
 - `catalog/` -- the boards and programs (design, *The catalog*); see its
   README.
-- `src/match.js` -- matching: facts record and catalog in, what the page
-  offers out. No DOM, no I/O; the page and the tests share it.
+- `firmware/` -- release images, as `/firmware/` serves them (not in git).
 - `fixtures/` -- facts records read from real boards, and `expect.json`, what
   each should be offered.
-- `tools/build_catalog.py` -- validates `catalog/` and writes
-  `dist/catalog.json`.
+- `tools/` -- `build_catalog.py` validates `catalog/` into `web/catalog.json`;
+  `add_build.py` records a release image in the catalog; `upload_firmware.sh`
+  puts `firmware/` on a server.
 - `tests/` -- `run.js`, the matching tests (gjs or Node), and
   `test_build.py`, which breaks the catalog one way at a time and expects the
   build to refuse it.
 
 ## Running
 
-    ./check.sh            # builds dist/catalog.json, which the page loads
-    ./serve.sh            # http://localhost:8765/web/ (and /spike/)
+    ./check.sh            # builds web/catalog.json, which the page loads
+    ./serve.sh            # http://localhost:8765/web/, and /firmware/
 
 localhost is a secure context, which Web Serial needs.
 
 ## Checking
 
-    ./check.sh            # validate, build dist/catalog.json, run the tests
-    ./check.sh --release  # also require photos and published builds
+    ./check.sh            # validate, build web/catalog.json, run the tests
+    ./check.sh --release  # also require photos, published builds, and every
+                          # file present with its size and hash
 
 Needs Python 3 with `jsonschema`, and `gjs` or Node for `tests/run.js`.
 
-## Deploying
+## Publishing an image
 
-Not deployed yet. When it is, the signaling server's deploy scripts
-(bitbang-server `deploy/upload_test`, `upload_production`) will copy the built
-page from a checkout of this repo beside bitbang-server into their tarball, so
-bitbang-server itself never holds this code.
+1. In bitbang-esp32, from a committed tree:
+
+       tools/release_image.sh bitbang_camera camera 0.1.0 esp32s3 \
+           ~/bitbang/bitbang-installer/firmware
+
+   It builds from a clean checkout (no `sdkconfig.defaults.local`, so no
+   developer's Wi-Fi), and writes the bootloader, the app, the partition
+   tables and a manifest of their sizes and hashes.
+2. Here: `tools/add_build.py firmware/camera/0.1.0/esp32s3/manifest.json`,
+   then `./check.sh`, and commit the catalog.
+3. `tools/upload_firmware.sh test` (then `production`): the images to the
+   server's `/firmware/`, never replacing one already there.
+4. Deploy the server (bitbang-server `deploy/upload_test`): it ships `web/` as
+   `/setup/` from a checkout of this repository beside it, after its checks
+   (`--release` for production), so bitbang-server never holds this code.

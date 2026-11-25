@@ -1,4 +1,9 @@
 node_modules/
 *.log
 .DS_Store
-dist/
+# Built by tools/build_catalog.py from catalog/.
+web/catalog.json
+# Release images, from bitbang-esp32 tools/release_image.sh: served locally at
+# /firmware/ by serve.sh, and uploaded to bitba.ng's firmware directory. Never
+# in git; the catalog records each file's size and hash.
+firmware/

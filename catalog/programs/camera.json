@@ -7,10 +7,10 @@
   "needs": ["camera", "psram"],
   "projects": ["bitbang_camera"],
   "builds": {
-    "esp32s3": { "version": null, "url": null, "sha256": null,
-                 "size": 1731872, "min_flash_mb": 4, "psram_mode": "octal" },
-    "esp32":   { "version": null, "url": null, "sha256": null,
-                 "size": 1762224, "min_flash_mb": 4 }
+    "esp32s3": { "version": null, "bootloader": null, "app": null,
+                 "min_flash_mb": 4, "psram_mode": "octal" },
+    "esp32":   { "version": null, "bootloader": null, "app": null,
+                 "min_flash_mb": 4 }
   },
   "first": "Your camera's picture should appear within a few seconds.",
   "replaced_by": null

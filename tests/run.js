@@ -1,9 +1,9 @@
-// Tests for src/match.js against dist/catalog.json and the fixtures
+// Tests for web/match.js against web/catalog.json and the fixtures
 // (bitbang-docs web-installer.md, *Validation*). Run by ./check.sh after the
 // catalog build. Runs under gjs (`gjs -m tests/run.js`) or Node
 // (`node tests/run.js`); the only difference is how a file is read.
 
-import * as M from '../src/match.js';
+import * as M from '../web/match.js';
 
 // The repository root, as a file:// URI ending in a slash (gjs has no URL).
 const root = import.meta.url.replace(/tests\/run\.js$/, '');
@@ -65,7 +65,7 @@ function eq(got, want, what = '') {
     if (g !== w) throw new Error(`${what}\nwant ${w}\ngot  ${g}`);
 }
 
-const catalog = json('dist/catalog.json');
+const catalog = json('web/catalog.json');
 const expect = json('fixtures/expect.json');
 
 // --- The fixtures: what each real board would be shown. ---

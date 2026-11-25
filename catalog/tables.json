@@ -1,6 +1,7 @@
 {
   "ota_4mb": {
     "flash_mb": 4,
+    "bin": null,
     "partitions": [
       { "label": "nvs",     "offset": "0x9000",   "size": "0x15000" },
       { "label": "otadata", "offset": "0x1e000",  "size": "0x2000" },
@@ -10,6 +11,7 @@
   },
   "ota_8mb": {
     "flash_mb": 8,
+    "bin": null,
     "partitions": [
       { "label": "nvs",     "offset": "0x9000",   "size": "0x15000" },
       { "label": "otadata", "offset": "0x1e000",  "size": "0x2000" },

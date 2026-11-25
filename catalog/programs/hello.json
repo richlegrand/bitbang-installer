@@ -7,8 +7,8 @@
   "needs": [],
   "projects": ["hello"],
   "builds": {
-    "esp32s3": { "version": null, "url": null, "sha256": null,
-                 "size": 1673104, "min_flash_mb": 4, "psram_mode": "octal" }
+    "esp32s3": { "version": null, "bootloader": null, "app": null,
+                 "min_flash_mb": 4, "psram_mode": "octal" }
   },
   "first": "Your board's page, with its uptime and memory. If it has an LED, switch it from there.",
   "replaced_by": null

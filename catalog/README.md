@@ -2,7 +2,7 @@
 
 The boards and programs the installer knows (bitbang-docs `web-installer.md`,
 *The catalog*). One file per entry; `../tools/build_catalog.py` validates them
-and writes `dist/catalog.json`, the one file the page loads. `../check.sh`
+and writes `web/catalog.json`, the one file the page loads. `../check.sh`
 runs that and the tests.
 
 - `boards/<id>.json`, with its photo beside it as `<id>.jpg`
@@ -40,8 +40,9 @@ runs that and the tests.
   `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the
   ESP32 one. A board there is its camera pins and its microphone together,
   so the S3-CAM is a board of its own (the S3-EYE's camera pins, no
-  microphone). `led.pin` and `led.active_low` are still proposals: nothing
-  reads them yet.
+  microphone). `led.pin` and `led.active_low` are BitBang's own, on every
+  device (bitbang-esp32 `components/bitbang/src/bb_led.c`): the LED switch on
+  the settings page's Device tab drives that pin, either way round.
 - **No ESP32 build of `hello` or `repl`**, so the generic ESP32 board is
   offered nothing (`fixtures/expect.json` says so). Whether they run without
   PSRAM is to measure.

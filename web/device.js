@@ -1,9 +1,9 @@
 // The real board, over Web Serial and esptool-js (web-installer.md, steps 2,
 // 3 and 5, and *Detection*). Everything here reads; nothing writes to the
-// board. The decoding is the detection spike's (spike/detect.js), which read
-// the fixtures; keep the two in step until the spike is retired.
+// board. The decoding began as the detection spike's, which read the fixtures
+// (fixtures/README.md); the spike is retired, and this is the only copy.
 
-import { ESPLoader, Transport } from '../vendor/esptool-js-0.7.1/bundle.js';
+import { ESPLoader, Transport } from './vendor/esptool-js-0.7.1/bundle.js';
 
 const hex = (n, w = 8) => (n >>> 0).toString(16).padStart(w, '0');
 
@@ -161,6 +161,30 @@ export async function readWholeFlash(port, facts, { onProgress = () => {}, onLog
         }
         await resetIntoFirmware(transport, onLog);
         return out;
+    } finally {
+        try { await transport.disconnect(); } catch { /* closed */ }
+    }
+}
+
+// The install (web-installer.md, *What is written*): each part at its
+// address, compressed, then a reset into the new program. `parts` is
+// [{ name, address, data }]. esptool-js sets the bootloader header's flash
+// size to the board's (and recomputes its digest), so one bootloader serves
+// every flash size. onProgress(name, done, total) in bytes of that part.
+export async function writeImages(port, facts, parts, { onProgress = () => {}, onLog = () => {} } = {}) {
+    const { loader, transport } = await reachRom(port, { manual: facts.connect === 'manual', onLog },
+                                                 facts.usb.vid !== '303a');
+    try {
+        await loader.runStub();
+        if (loader.romBaudrate !== loader.baudrate) await loader.changeBaud();
+        const mb = facts.flash.aliased ? facts.flash.mb / 2 : facts.flash.mb;
+        await loader.writeFlash({
+            fileArray: parts.map((p) => ({ data: p.data, address: p.address })),
+            flashSize: `${mb}MB`, flashMode: 'keep', flashFreq: 'keep',
+            eraseAll: false, compress: true,
+            reportProgress: (i, done, total) => onProgress(parts[i].name, done, total),
+        });
+        await resetIntoFirmware(transport, onLog);
     } finally {
         try { await transport.disconnect(); } catch { /* closed */ }
     }

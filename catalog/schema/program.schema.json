@@ -37,17 +37,26 @@
                                { "$ref": "board.schema.json#/$defs/id" }] }
   },
   "$defs": {
-    "build": {
+    "file": {
+      "description": "A file the installer downloads and writes: where it is, and the bytes it must be.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "url", "sha256", "size", "min_flash_mb"],
+      "required": ["url", "sha256", "size"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^(/firmware/|https://)" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "build": {
+      "description": "One release image for a chip family: its bootloader and its app. Null while unpublished.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "bootloader", "app", "min_flash_mb"],
       "properties": {
         "version": { "type": ["string", "null"], "minLength": 1 },
-        "url": { "oneOf": [{ "type": "null" },
-                           { "type": "string", "pattern": "^https://" }] },
-        "sha256": { "oneOf": [{ "type": "null" },
-                              { "type": "string", "pattern": "^[0-9a-f]{64}$" }] },
-        "size": { "type": ["integer", "null"], "minimum": 1 },
+        "bootloader": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/file" }] },
+        "app": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/file" }] },
         "min_flash_mb": { "enum": [2, 4, 8, 16, 32] },
         "min_revision": {
           "description": "Lowest chip revision the image boots on, as v<major>.<minor>.",

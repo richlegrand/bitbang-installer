@@ -1,16 +1,19 @@
 // The installer's flow (bitbang-docs web-installer.md, *The flow*): one
 // screen per step, each a function that renders into #main and moves on with
-// go(). What to offer comes from ../src/match.js and the catalog; reading the
+// go(). What to offer comes from ./match.js and the catalog; reading the
 // board is ./device.js; the write and the device's side of Wi-Fi setup are
 // ./sim.js until there are builds and firmware for them.
 
-import * as M from '../src/match.js';
-import { readBoard, readWholeFlash, usbFilters, portIds, DeviceError, STALE_TTY_FIXED_IN } from './device.js';
+import * as M from './match.js';
+import { readBoard, readWholeFlash, writeImages, usbFilters, portIds, DeviceError, STALE_TTY_FIXED_IN } from './device.js';
 import { simulateInstall, estimateSeconds, writeRate, SimDevice } from './sim.js';
 import { SerialDevice, ProvisionError } from './provision.js';
-import qrcode from '../vendor/qrcode-generator-2.0.4/qrcode.mjs';
+import qrcode from './vendor/qrcode-generator-2.0.4/qrcode.mjs';
 
-const CATALOG_URL = '../dist/catalog.json';
+// The page is this directory: deployed as it is under /setup/ on bitba.ng,
+// served from the repository root locally (serve.sh). Firmware is at
+// /firmware/ in both (the catalog's URLs).
+const CATALOG_URL = './catalog.json';
 const FIXTURES_URL = '../fixtures/';
 
 // --- State -----------------------------------------------------------------
@@ -430,9 +433,9 @@ function existing() {
         const p = inst && inst.program && programById(inst.program);
         const name = p ? `BitBang ${p.name}` : `the BitBang example ${ex.project}`;
         const canUpdate = !!(p && S.plan.installed_table);
-        // Update unless the person chose otherwise here before.
-        if (!canUpdate) S.action = 'fresh';
-        else if (!S.actionPicked) S.action = 'update';
+        // Fresh install unless the person chose otherwise here before: the
+        // choice that always works, from a clean start.
+        if (!canUpdate || !S.actionPicked) S.action = 'fresh';
         const choice = (value, title, desc, disabled) => h('label.choice',
             h('input', { type: 'radio', name: 'action', value, checked: S.action === value, disabled,
                          onchange: () => { S.action = value; S.actionPicked = true; S.program = null; } }),
@@ -441,9 +444,9 @@ function existing() {
             h('h1', `This board already runs ${name}`),
             h('p.muted', `Version ${ex.version}, built ${ex.date}.`),
             h('div.choices',
-                choice('update', 'Update', 'Keeps its link, its Wi-Fi and its settings.', !canUpdate),
                 choice('fresh', 'Fresh install', 'Erases everything: a new link, and Wi-Fi to enter again. '
-                    + 'Anyone with the old link loses access.')),
+                    + 'Anyone with the old link loses access.'),
+                choice('update', 'Update', 'Keeps its link, its Wi-Fi and its settings.', !canUpdate)),
             !canUpdate && h('p.small.muted', p ? 'Its flash layout is older than this installer\'s, so it '
                 + 'needs a fresh install.' : 'This installer doesn\'t update that example; a fresh install replaces it.'),
             h('div.actions', h('button.primary', { type: 'button', onclick: () => go(program) }, 'Continue')));
@@ -553,21 +556,63 @@ async function backup() {
 
 // --- Step 7: install (simulated) ---------------------------------------------
 
+// What an install writes, in order (web-installer.md, *What is written*):
+// each part's address, and either a catalog file or a run of erased bytes.
+// `bytes` is what the time estimate goes by. NVS is erased only on a fresh
+// install: it is the device's identity and its Wi-Fi.
 function regions() {
     const chip = S.catalog.chips[S.facts.chip];
     const p = programById(S.program);
     const build = M.buildFor(p, S.facts);
-    const app = build.size || 1700000;
+    const table = S.catalog.tables[S.plan.table];
+    const app = build.app ? build.app.size : 1700000;
     const keep = S.action === 'update';
     return [
-        { name: 'Boot loader', at: chip.bootloader, what: `set for ${M.flashMb(S.facts)} MB flash`, bytes: 20000 },
-        { name: 'Partition table', at: '0x8000', what: S.plan.table, bytes: 3072 },
-        { name: 'Settings (nvs)', at: '0x9000', what: keep ? 'kept: the link and Wi-Fi stay' : 'erased: a new link',
-          bytes: keep ? 0 : 4096 },
-        { name: 'otadata', at: '0x1e000', what: 'blanked, so the new program starts', bytes: 8192 },
+        { name: 'Boot loader', at: chip.bootloader, what: `set for ${M.flashMb(S.facts)} MB flash`,
+          file: build.bootloader, bytes: build.bootloader ? build.bootloader.size : 21000 },
+        { name: 'Partition table', at: '0x8000', what: S.plan.table, file: table.bin, bytes: 3072 },
+        keep
+            ? { name: 'Settings (nvs)', at: '0x9000', what: 'kept: the link and Wi-Fi stay', keep: true, bytes: 0 }
+            : { name: 'Settings (nvs)', at: '0x9000', what: 'erased: a new link', fill: 0x15000, bytes: 4096 },
+        { name: 'otadata', at: '0x1e000', what: 'blanked, so the new program starts', fill: 0x2000, bytes: 4096 },
         { name: p.name, at: '0x20000', what: `${(app / 1048576).toFixed(2)} MB`
-            + (build.version ? `, version ${build.version}` : ''), bytes: app },
+            + (build.version ? `, version ${build.version}` : ''), file: build.app, bytes: app },
     ];
+}
+
+// A real install needs a real board and every file published.
+const canWrite = (rs) => !S.simulated && rs.every((r) => r.keep || r.fill || r.file);
+
+async function sha256(buf) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+    return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// The parts as writeImages takes them: files downloaded and checked against
+// the catalog's size and hash before anything is written, erased runs as
+// 0xFF. A file that isn't what the catalog says throws, and nothing is
+// written (*Refusing*).
+async function fetchParts(rs, onStatus) {
+    const parts = [];
+    for (const r of rs) {
+        if (r.keep) continue;
+        let data;
+        if (r.fill) {
+            data = new Uint8Array(r.fill).fill(0xff);
+        } else {
+            onStatus(`Downloading ${r.name.toLowerCase()}...`);
+            const res = await fetch(r.file.url);
+            if (!res.ok) throw new Error(`${r.file.url}: ${res.status} ${res.statusText}`);
+            data = new Uint8Array(await res.arrayBuffer());
+            if (data.length !== r.file.size || await sha256(data) !== r.file.sha256) {
+                const e = new Error(`${r.file.url} isn't the file the catalog describes`);
+                e.mismatch = true;
+                throw e;
+            }
+        }
+        parts.push({ name: r.name, address: parseInt(r.at, 16), data });
+    }
+    return parts;
 }
 
 function install() {
@@ -590,21 +635,60 @@ function install() {
 async function installing(secs) {
     const bar = h('div');
     const text = h('p.muted', 'Starting...');
-    S.written = true;
     S.busy = true;
     show('install', h('h1', 'Installing'), h('p', 'Keep the board plugged in.'), h('div.progress', bar), text);
+    const rs = regions();
+    const real = canWrite(rs);
     const t0 = performance.now();
     try {
-        await simulateInstall({
-            regions: regions(), seconds: secs, outcome: $('dev-install').value,
-            onProgress: (done, total, region) => {
-                bar.style.width = `${(100 * done / total).toFixed(1)}%`;
-                const el = (performance.now() - t0) / 1000 * 8;      // the simulation runs 8x
-                const left = Math.max(0, secs - el);
-                text.textContent = `${region}... about ${duration(left)} left (simulated, sped up)`;
-            },
-        });
+        if (real) {
+            const parts = await fetchParts(rs, (s) => { text.textContent = s; });
+            // Progress by each part's share of the whole, in the bytes it
+            // has written of its own (esptool-js counts compressed bytes).
+            const weight = new Map(rs.map((r) => [r.name, r.bytes]));
+            const sum = parts.reduce((s, p) => s + weight.get(p.name), 0) || 1;
+            let before = 0;
+            let current = null;
+            S.written = true;
+            await writeImages(S.port, S.facts, parts, {
+                onLog: log,
+                onProgress: (name, done, total) => {
+                    if (name !== current) {
+                        if (current) before += weight.get(current);
+                        current = name;
+                    }
+                    const frac = (before + weight.get(name) * (total ? done / total : 1)) / sum;
+                    bar.style.width = `${(100 * frac).toFixed(1)}%`;
+                    const el = (performance.now() - t0) / 1000;
+                    const left = frac > 0.05 ? el / frac - el : secs - el;
+                    text.textContent = `${name}... about ${duration(Math.max(0, left))} left`;
+                },
+            });
+        } else {
+            S.written = true;
+            await simulateInstall({
+                regions: rs, seconds: secs, outcome: $('dev-install').value,
+                onProgress: (done, total, region) => {
+                    bar.style.width = `${(100 * done / total).toFixed(1)}%`;
+                    const el = (performance.now() - t0) / 1000 * 8;      // the simulation runs 8x
+                    const left = Math.max(0, secs - el);
+                    text.textContent = `${region}... about ${duration(left)} left (simulated, sped up)`;
+                },
+            });
+        }
     } catch (e) {
+        if (e.mismatch || !S.written) {
+            // Refused before writing: a download failed, or wasn't the file
+            // the catalog names. The board is as it was.
+            S.busy = false;
+            log(`-- install refused: ${e.message}`);
+            show('install', h('h1', 'The download didn\'t check out'),
+                h('p', 'Nothing was written: the board is as it was. Try again in a moment; if it keeps '
+                    + 'happening, the files on the server may be being updated.'),
+                h('p.small.muted', e.message),
+                h('div.actions', h('button.primary', { type: 'button', onclick: () => go(installing, secs) }, 'Try again')));
+            return;
+        }
         S.busy = false;
         S.installFailures++;
         log(`-- install failed: ${e.message}`);
@@ -621,7 +705,7 @@ async function installing(secs) {
         return;
     }
     S.busy = false;
-    log(`-- install done (simulated): ${S.program}`);
+    log(`-- install done${real ? '' : ' (simulated)'}: ${S.program}`);
     // Update or fresh install, the board says what comes next: whether it
     // needs a network is its to know, not the page's to assume.
     go(wifiStart);
@@ -694,7 +778,8 @@ function noSetup(e) {
         portTrouble
             ? h('p', 'Something else may have it open: a serial monitor, or another tab. Close it and try again.')
             : h('p', 'Its program doesn\'t seem to support setup over USB. Programs installed from this page do.'),
-        !portTrouble && h('p.small.muted', 'While installing is simulated, the board still runs what it had before.'),
+        !portTrouble && h('p.small.muted', 'A program without a published image installs in simulation, '
+            + 'and the board keeps what it had before.'),
         h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Try again')),
         h('p.small.muted', String(e.message || e)));
 }
@@ -864,7 +949,12 @@ async function devInit() {
     if (!local && !new URLSearchParams(location.search).has('dev')) return;
     $('dev').hidden = false;
     $('dev').open = true;
-    const names = Object.keys(await (await fetch(FIXTURES_URL + 'expect.json')).json());
+    // The fixtures are the repository's, served locally and not deployed:
+    // on bitba.ng (?dev) the panel has the paste box only.
+    let names = [];
+    try {
+        names = Object.keys(await (await fetch(FIXTURES_URL + 'expect.json')).json());
+    } catch { /* not served here */ }
     $('dev-fixture').replaceChildren(...names.map((n) => h('option', { value: n }, n.replace(/\.json$/, ''))));
     const simulate = (facts) => {
         restart();
@@ -887,8 +977,8 @@ $('savelog').onclick = () => download(`bitbang-install-log-${new Date().toISOStr
     new Blob([$('log').textContent], { type: 'text/plain' }));
 
 $('banner').hidden = false;
-$('banner').textContent = 'Preview: this page reads your board for real, but doesn\'t write to it yet. '
-    + 'The install and Wi-Fi steps are simulated.';
+$('banner').textContent = 'Preview. A program with a published image installs for real; '
+    + 'one without is installed in simulation, and the board keeps what it had.';
 
 try {
     S.catalog = await (await fetch(CATALOG_URL)).json();

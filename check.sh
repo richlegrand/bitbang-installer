@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build and test the catalog: validate catalog/ into dist/catalog.json, check
+# Build and test the catalog: validate catalog/ into web/catalog.json, check
 # the validator rejects what it should, then run the matching tests against
 # the fixtures. Exits nonzero on any failure. Pass --release to require what
 # a deploy needs (photos, published builds).

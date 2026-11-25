@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Validate catalog/ and write dist/catalog.json, the one file the page loads.
+"""Validate catalog/ and write web/catalog.json, the one file the page loads.
 
 bitbang-docs web-installer.md, *The catalog* and *Validation*. Any error
 stops the build with a nonzero exit, so a deploy that runs this can't ship a
 broken catalog.
 
-    tools/build_catalog.py              check the data, write dist/catalog.json
+    tools/build_catalog.py              check the data, write web/catalog.json
     tools/build_catalog.py --release    also require what a deploy needs:
-                                        a photo for every board, and every
-                                        build published (version, url, sha256,
-                                        size), fetched and checked
+                                        a photo for every board, every build
+                                        published, and every file it names
+                                        present with its size and hash
+
+A file's URL is /firmware/<path> (served by bitba.ng, and by serve.sh
+locally) or https://. A /firmware/ file found in --firmware (default
+firmware/) is always checked against its size and SHA-256; --base checks
+the ones it doesn't find there by downloading them from that site.
 
 The checks that need matching (every board offered a program, the fixtures'
 expected results) are in tests/run.js, against the file this writes.
@@ -26,7 +31,9 @@ import jsonschema
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "catalog"
-OUT = ROOT / "dist" / "catalog.json"
+OUT = ROOT / "web" / "catalog.json"
+FIRMWARE = ROOT / "firmware"
+FIRMWARE_PREFIX = "/firmware/"
 
 # Room every build must leave in the smallest app slot it can be installed
 # into, so the next release of it still fits (web-installer.md, *What is
@@ -48,7 +55,12 @@ def main():
     ap.add_argument("--catalog", type=Path, default=CATALOG,
                     help="the catalog directory (default: catalog/)")
     ap.add_argument("--out", type=Path, default=OUT,
-                    help="where to write catalog.json (default: dist/catalog.json)")
+                    help="where to write catalog.json (default: web/catalog.json)")
+    ap.add_argument("--firmware", type=Path, default=FIRMWARE,
+                    help="local copy of /firmware/ to check files against (default: firmware/)")
+    ap.add_argument("--base", default=None,
+                    help="a site to download /firmware/ files from when they aren't "
+                         "local, e.g. https://bitba.ng")
     args = ap.parse_args()
     catalog_dir, out = args.catalog, args.out
 
@@ -163,17 +175,26 @@ def main():
             fits = [tid for tid, t in tables.items() if t["flash_mb"] >= build["min_flash_mb"]]
             if not fits:
                 errors.append(f"{at}: no table for min_flash_mb {build['min_flash_mb']}")
-            elif build["size"] is not None:
+            elif build["app"] is not None:
+                size = build["app"]["size"]
                 room = min(slot(tid) for tid in fits)
-                if build["size"] + SLOT_MARGIN > room:
-                    errors.append(f"{at}: {build['size']} bytes leaves less than "
+                if size + SLOT_MARGIN > room:
+                    errors.append(f"{at}: {size} bytes leaves less than "
                                   f"{SLOT_MARGIN // 1024} KB of a {room}-byte slot")
-            unpublished = [k for k in ("version", "url", "sha256", "size") if build[k] is None]
+            unpublished = [k for k in ("version", "bootloader", "app") if build[k] is None]
             if unpublished:
                 msg = f"{at}: not published ({', '.join(unpublished)} unset)"
                 (errors if args.release else warnings).append(msg)
-            elif args.release:
-                check_download(at, build, errors)
+            for part in ("bootloader", "app"):
+                if build[part] is not None:
+                    check_file(f"{at}.{part}", build[part], args, errors, warnings)
+
+    # Tables: each one's binary, which the installer writes at 0x8000.
+    for tid, t in tables.items():
+        if t["bin"] is None:
+            (errors if args.release else warnings).append(f"tables.json: {tid}: no bin")
+        else:
+            check_file(f"tables.json: {tid}.bin", t["bin"], args, errors, warnings)
 
     # Retired chains end at an active program, without a cycle.
     by_id = {p["id"]: p for _, p in programs}
@@ -211,16 +232,34 @@ def main():
     return 0
 
 
-def check_download(at, build, errors):
-    try:
-        with urllib.request.urlopen(build["url"], timeout=60) as r:
-            data = r.read()
-    except Exception as e:  # noqa: BLE001 -- any failure is the same finding
-        errors.append(f"{at}: {build['url']}: {e}")
-        return
-    if len(data) != build["size"]:
-        errors.append(f"{at}: downloaded {len(data)} bytes, catalog says {build['size']}")
-    if hashlib.sha256(data).hexdigest() != build["sha256"]:
+def check_file(at, f, args, errors, warnings):
+    """A file the installer writes: its bytes against its size and hash.
+
+    From the local --firmware copy when it's there; else downloaded from
+    --base (or from its own https:// URL); else, outside --release, a
+    warning that it wasn't checked."""
+    url = f["url"]
+    data = None
+    if url.startswith(FIRMWARE_PREFIX):
+        local = args.firmware / url[len(FIRMWARE_PREFIX):]
+        if local.is_file():
+            data = local.read_bytes()
+        elif args.base:
+            url = args.base.rstrip("/") + url
+        else:
+            (errors if args.release else warnings).append(
+                f"{at}: {f['url']} not in {args.firmware}; not checked")
+            return
+    if data is None:
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                data = r.read()
+        except Exception as e:  # noqa: BLE001 -- any failure is the same finding
+            errors.append(f"{at}: {url}: {e}")
+            return
+    if len(data) != f["size"]:
+        errors.append(f"{at}: {len(data)} bytes, catalog says {f['size']}")
+    if hashlib.sha256(data).hexdigest() != f["sha256"]:
         errors.append(f"{at}: sha256 doesn't match")
 
 
