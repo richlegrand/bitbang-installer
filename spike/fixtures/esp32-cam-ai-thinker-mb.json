@@ -1,0 +1,120 @@
+{
+  "facts_version": 1,
+  "usb": {
+    "vid": "1a86",
+    "pid": "7523",
+    "kind": "uart-bridge",
+    "bridge": "CH340"
+  },
+  "chip": "esp32",
+  "description": "ESP32-D0WD-V3 (revision 3)",
+  "revision": 3,
+  "package": "D0WD",
+  "features": [
+    "Wi-Fi",
+    "BT",
+    "Dual Core",
+    "240MHz",
+    "VRef calibration in efuse",
+    "Coding Scheme None"
+  ],
+  "mac": "00:00:00:00:00:04",
+  "crystal_mhz": 40,
+  "flash": {
+    "jedec": "5e4016",
+    "mb": 4,
+    "embedded": false,
+    "aliased": false
+  },
+  "psram": {
+    "mb": null,
+    "embedded": false,
+    "known": false,
+    "mode": null
+  },
+  "security": {
+    "secure_boot": false,
+    "flash_encryption": false,
+    "download_mode": "normal"
+  },
+  "existing": {
+    "kind": "other",
+    "project": null,
+    "version": null,
+    "idf": null,
+    "date": null,
+    "table": "phy_init@f000+1000,otadata@10000+2000,nvs@12000+e000,at_customize@20000+e0000,ota_0@100000+180000,ota_1@280000+180000",
+    "partitions": [
+      {
+        "type": 1,
+        "subtype": 1,
+        "offset": 61440,
+        "size": 4096,
+        "label": "phy_init"
+      },
+      {
+        "type": 1,
+        "subtype": 0,
+        "offset": 65536,
+        "size": 8192,
+        "label": "otadata"
+      },
+      {
+        "type": 1,
+        "subtype": 2,
+        "offset": 73728,
+        "size": 57344,
+        "label": "nvs"
+      },
+      {
+        "type": 64,
+        "subtype": 0,
+        "offset": 131072,
+        "size": 917504,
+        "label": "at_customize"
+      },
+      {
+        "type": 0,
+        "subtype": 16,
+        "offset": 1048576,
+        "size": 1572864,
+        "label": "ota_0"
+      },
+      {
+        "type": 0,
+        "subtype": 17,
+        "offset": 2621440,
+        "size": 1572864,
+        "label": "ota_1"
+      }
+    ],
+    "running": "ota_0",
+    "bootloader": {
+      "flash_mode": "dio",
+      "flash_size": "4MB",
+      "flash_freq": 0
+    }
+  },
+  "raw": {
+    "efuse_blk0": [
+      "00000000",
+      "00000000",
+      "00000000",
+      "0000a200",
+      "00000436",
+      "01100000",
+      "00000004"
+    ],
+    "flash_id": "16405e",
+    "bootloader_header": "e9040220b48f0740ee00000000000000",
+    "partitions_end": "400000",
+    "ota_seq": 0
+  },
+  "connect": "auto",
+  "spike": {
+    "ms": 6117,
+    "at": "2026-11-25T15:57:47.490Z",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+    "note": "ESP32-CAM"
+  }
+}

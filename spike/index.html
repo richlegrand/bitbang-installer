@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!--
+    Detection spike for the web installer: bitbang-docs/web-installer.md,
+    *Order of work*, step 1. Reads a board into a facts record; writes
+    nothing. Not deployed: serve this directory on localhost (a secure
+    context, which Web Serial needs) with serve.sh.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board detection spike</title>
+<style>
+    body { font-family: system-ui, sans-serif; margin: 24px; max-width: 900px; color: #222; background: #fff; }
+    h1 { font-size: 20px; }
+    p { line-height: 1.5; }
+    button { font-size: 15px; padding: 8px 14px; margin-right: 8px; }
+    input { font-size: 14px; padding: 6px; width: 420px; max-width: 100%; }
+    pre { background: #f5f5f5; padding: 12px; overflow: auto; font-size: 12px; }
+    #found { font-size: 14px; background: #eef6ee; white-space: pre-wrap; }
+    #log { max-height: 220px; }
+    #json { max-height: 520px; }
+</style>
+</head>
+<body>
+<h1>Board detection spike</h1>
+<p><b>Plug the board in fresh</b> (unplug it first if a serial monitor such as
+<code>idf.py monitor</code> has used it, and don't run one while reading). Type what
+it is, then <b>Read board</b> and pick it in the chooser. The page resets the board into its ROM, reads it, and resets it back
+into its own firmware. Nothing is written. Then <b>Save JSON</b>.</p>
+<p><input id="note" placeholder="What it is, e.g. XIAO ESP32S3 Sense, camera on"></p>
+<p>
+    <label><input type="checkbox" id="debug" checked style="width:auto"> Debug log</label>
+    &nbsp;
+    <label><input type="checkbox" id="manual" style="width:auto"> Already in download mode
+        (hold BOOT, press and release RESET, release BOOT, then read)</label>
+</p>
+<p>
+    <button id="go">Read board</button>
+    <button id="all">Read (show all ports)</button>
+    <button id="save" disabled>Save JSON</button>
+    <button id="savelog">Save log</button>
+</p>
+<pre id="found"></pre>
+<h2 style="font-size:16px">Facts record</h2>
+<pre id="json"></pre>
+<h2 style="font-size:16px">esptool log</h2>
+<pre id="log"></pre>
+<script type="module" src="detect.js"></script>
+</body>
+</html>
