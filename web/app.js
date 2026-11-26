@@ -320,6 +320,18 @@ function readFailed(e) {
         blocked({ code: 'locked' });
         return;
     }
+    if (e instanceof DeviceError && e.code === 'dropped') {
+        // It answered, so the buttons aren't the problem: the link is.
+        show('connect', backLink(),
+            h('h1', 'The connection dropped while reading the board'),
+            h('p', 'The board answered, then the data stopped partway. Nothing was changed on it.'),
+            h('ul', h('li', 'Try again: it is often a one-off.'),
+              h('li', 'If it keeps happening, use a shorter cable, or plug straight into the computer '
+                + 'rather than a hub.')),
+            h('div.actions', h('button.primary', { type: 'button', onclick: () => retry(S.manual) }, 'Try again')),
+            h('p.small.muted', 'What the browser said: ', e.message));
+        return;
+    }
     const bridged = S.port && portIds(S.port).vid !== '303a';
     show('connect', backLink(),
         h('h1', 'The board didn\'t answer'),
@@ -620,7 +632,7 @@ function install() {
     const rs = regions();
     const bytes = rs.reduce((s, r) => s + r.bytes, 0);
     const secs = estimateSeconds(bytes, S.facts);
-    const slow = S.facts.usb && S.facts.usb.bridge === 'CH340';
+    const slow = S.facts.usb && S.facts.usb.kind === 'uart-bridge';
     show('install', backLink(),
         h('h1', `${S.action === 'update' ? 'Update to' : 'Install'} ${p.name}`),
         h('p', `About ${duration(secs)}. Keep the board plugged in until it's done.`),

@@ -14,15 +14,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RATES = {
     'usb-serial-jtag': 110e3,
     'usb-otg': 110e3,
-    bridge_fast: 40e3,       // 460800 baud
-    bridge_slow: 14e3,       // 115200, a bridge that resets on a baud change
+    // A bridge runs at 115200, never changed (*Baud rate*). ESP32-CAM,
+    // Nov 26: 2 MB of regions in ~117 s.
+    'uart-bridge': 17e3,
 };
 
 export function writeRate(facts) {
     const kind = facts.usb && facts.usb.kind;
-    if (kind === 'usb-serial-jtag' || kind === 'usb-otg') return RATES[kind];
-    // The CH340 programmer board resets on a baud change (*Baud rate*).
-    return facts.usb && facts.usb.bridge === 'CH340' ? RATES.bridge_slow : RATES.bridge_fast;
+    return RATES[kind] || RATES['uart-bridge'];
 }
 
 export function estimateSeconds(bytes, facts) {

@@ -23,7 +23,8 @@ export function portIds(port) {
     };
 }
 
-// A failure the page explains. code: 'stale_tty', 'no_rom', 'locked_download'.
+// A failure the page explains. code: 'stale_tty', 'no_rom', 'locked_download',
+// 'dropped' (the board answered, then the connection failed mid-read).
 export class DeviceError extends Error {
     constructor(code, message, extra = {}) {
         super(message);
@@ -52,14 +53,23 @@ function terminalFor(onLog) {
     };
 }
 
-// Open the port and reach the ROM. 115200 on a bridge: Web Serial changes the
-// rate by reopening the port, which resets the ESP32-CAM's CH340 board
-// (*Baud rate*). Native USB ignores the rate.
-async function reachRom(port, { manual, debug, onLog }, bridged) {
+// Open the port at 115200 and reach the ROM. Everything runs at 115200;
+// the rate is never changed (*Baud rate*):
+//
+// - Over native USB the rate means nothing, so a change gains nothing.
+// - On a bridge, Web Serial changes the rate by closing and reopening the
+//   port, and on the ESP32-CAM's CH340 board that resets the chip whatever
+//   the page does with RTS and DTR (heard Nov 26: the app's boot output
+//   right after the reopen). esptool-js then reconnects and reloads the
+//   stub at 115200 anyway -- more steps that can fail, for nothing. Opening
+//   at 460800 from the start doesn't work either: the ESP32's ROM didn't
+//   answer, Nov 25.
+//
+// The cost is a bridge install of about two minutes for the camera.
+async function reachRom(port, { manual, debug, onLog }) {
     const transport = new Transport(port, true);
-    const loader = new ESPLoader({ transport, baudrate: bridged ? 115200 : 460800,
-                                   romBaudrate: 115200, terminal: terminalFor(onLog),
-                                   debugLogging: debug });
+    const loader = new ESPLoader({ transport, baudrate: 115200, romBaudrate: 115200,
+                                   terminal: terminalFor(onLog), debugLogging: debug });
     try {
         await loader.detectChip(manual ? 'no_reset' : 'default_reset', 2);
     } catch (e) {
@@ -96,8 +106,7 @@ export async function readBoard(port, { manual = false, debug = false,
         existing: null,
         raw: {},
     };
-    const bridged = vid !== '303a';
-    const { loader, transport } = await reachRom(port, { manual, debug, onLog }, bridged);
+    const { loader, transport } = await reachRom(port, { manual, debug, onLog });
     try {
         facts.connect = manual ? 'manual' : 'auto';
         const chip = loader.chip;
@@ -122,7 +131,6 @@ export async function readBoard(port, { manual = false, debug = false,
         else if (vid) facts.usb.kind = 'uart-bridge';
 
         await loader.runStub();
-        if (loader.romBaudrate !== loader.baudrate) await loader.changeBaud();
 
         const id = await loader.readFlashId();
         facts.raw.flash_id = hex(id, 6);
@@ -138,6 +146,11 @@ export async function readBoard(port, { manual = false, debug = false,
         facts.read_ms = Math.round(performance.now() - t0);
         await resetIntoFirmware(transport, onLog);
         return facts;
+    } catch (e) {
+        // The ROM answered, so the board is there: whatever stopped the read
+        // is the connection, not the boot buttons.
+        if (e instanceof DeviceError) throw e;
+        throw new DeviceError('dropped', String(e && e.message || e));
     } finally {
         try { await transport.disconnect(); } catch { /* closed */ }
     }
@@ -146,16 +159,14 @@ export async function readBoard(port, { manual = false, debug = false,
 // The whole flash, for *Save a backup first*. A read; resets the board back
 // into its firmware afterwards. onProgress(done, total) in bytes.
 export async function readWholeFlash(port, facts, { onProgress = () => {}, onLog = () => {} } = {}) {
-    const { loader, transport } = await reachRom(port, { manual: facts.connect === 'manual', onLog },
-                                                 facts.usb.vid !== '303a');
+    const { loader, transport } = await reachRom(port, { manual: facts.connect === 'manual', onLog });
     try {
         await loader.runStub();
-        if (loader.romBaudrate !== loader.baudrate) await loader.changeBaud();
         const total = facts.flash.mb * 1024 * 1024;
         const out = new Uint8Array(total);
         const CHUNK = 0x40000;
         for (let at = 0; at < total; at += CHUNK) {
-            const part = await loader.readFlash(at, Math.min(CHUNK, total - at));
+            const part = await readFlash(loader, at, Math.min(CHUNK, total - at));
             out.set(part, at);
             onProgress(at + part.length, total);
         }
@@ -172,11 +183,9 @@ export async function readWholeFlash(port, facts, { onProgress = () => {}, onLog
 // size to the board's (and recomputes its digest), so one bootloader serves
 // every flash size. onProgress(name, done, total) in bytes of that part.
 export async function writeImages(port, facts, parts, { onProgress = () => {}, onLog = () => {} } = {}) {
-    const { loader, transport } = await reachRom(port, { manual: facts.connect === 'manual', onLog },
-                                                 facts.usb.vid !== '303a');
+    const { loader, transport } = await reachRom(port, { manual: facts.connect === 'manual', onLog });
     try {
         await loader.runStub();
-        if (loader.romBaudrate !== loader.baudrate) await loader.changeBaud();
         const mb = facts.flash.aliased ? facts.flash.mb / 2 : facts.flash.mb;
         await loader.writeFlash({
             fileArray: parts.map((p) => ({ data: p.data, address: p.address })),
@@ -187,6 +196,22 @@ export async function writeImages(port, facts, parts, { onProgress = () => {}, o
         await resetIntoFirmware(transport, onLog);
     } finally {
         try { await transport.disconnect(); } catch { /* closed */ }
+    }
+}
+
+// A flash read, tried again when a reply is cut short. Over a USB-to-serial
+// bridge at 115200 one occasionally is ("Serial data stream stopped",
+// seen Nov 25 on the ESP32-CAM's CH340), and one bad packet isn't worth the
+// whole read. Every read here is a read: trying again changes nothing.
+async function readFlash(loader, addr, len) {
+    for (let tries = 1; ; tries++) {
+        try {
+            return await loader.readFlash(addr, len);
+        } catch (e) {
+            if (tries >= 3) throw e;
+            await new Promise((r) => setTimeout(r, 100));
+            loader.transport.flushInput();
+        }
     }
 }
 
@@ -257,15 +282,15 @@ async function s3Specifics(loader, facts, onLog) {
 
 async function aliasCheck(loader, facts) {
     const half = facts.flash.mb * 1024 * 1024 / 2;
-    const a = await loader.readFlash(0, 4096);
-    const b = await loader.readFlash(half, 4096);
+    const a = await readFlash(loader, 0, 4096);
+    const b = await readFlash(loader, half, 4096);
     const blank = a.every((x) => x === 0xff);
     facts.flash.aliased = !blank && a.every((x, i) => x === b[i]);
 }
 
 async function existing(loader, facts) {
     const blOffset = facts.chip === 'esp32' ? 0x1000 : 0x0;
-    const bl = await loader.readFlash(blOffset, 16);
+    const bl = await readFlash(loader, blOffset, 16);
     facts.raw.bootloader_header = toHex(bl);
     const ex = { kind: 'blank', project: null, version: null, idf: null, date: null,
                  table: null, partitions: [], running: null, bootloader: null };
@@ -277,7 +302,7 @@ async function existing(loader, facts) {
             flash_freq: bl[3] & 0x0f,
         };
     }
-    const pt = await loader.readFlash(0x8000, 0xc00);
+    const pt = await readFlash(loader, 0x8000, 0xc00);
     for (let off = 0; off + 32 <= pt.length; off += 32) {
         if (pt[off] !== 0xaa || pt[off + 1] !== 0x50) break;
         const dv = new DataView(pt.buffer, pt.byteOffset + off, 32);
@@ -297,7 +322,7 @@ async function existing(loader, facts) {
     let running = apps.find((p) => p.subtype === 0x00) || otas[0] || apps[0];
     const otadata = ex.partitions.find((p) => p.type === 1 && p.subtype === 0x00);
     if (otadata && otas.length) {
-        const od = await loader.readFlash(otadata.offset, 0x2000);
+        const od = await readFlash(loader, otadata.offset, 0x2000);
         let best = 0;
         for (const at of [0, 0x1000]) {
             const seq = new DataView(od.buffer, od.byteOffset + at, 4).getUint32(0, true);
@@ -308,7 +333,7 @@ async function existing(loader, facts) {
     }
     if (!running) { ex.kind = 'other'; return; }
     ex.running = running.label;
-    const img = await loader.readFlash(running.offset, 256);
+    const img = await readFlash(loader, running.offset, 256);
     if (img[0] !== 0xe9) { ex.kind = 'other'; return; }
     const desc = img.subarray(32);
     if (new DataView(desc.buffer, desc.byteOffset, 4).getUint32(0, true) !== 0xabcd5432) {
