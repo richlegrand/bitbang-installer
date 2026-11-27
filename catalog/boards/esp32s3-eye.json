@@ -5,9 +5,12 @@
   "tested": "2026-11-24",
   "photo": null,
   "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
-  "has": ["camera", "mic", "display", "sdcard", "psram"],
+  "has": ["camera", "mic", "display", "sdcard", "psram", "led"],
   "profile": {
-    "camera.board": "s3-eye"
+    "camera.board": "s3-eye",
+    "led.pin": 3,
+    "led.active_low": false,
+    "led.open_drain": true
   },
   "questions": [],
   "recommended": null,
