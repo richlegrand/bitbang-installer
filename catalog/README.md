@@ -47,6 +47,13 @@ runs that and the tests.
   LED a pin driven high could burn: the S3-EYE's, on GPIO 3, lights when the
   pin is let go and must never be driven high (Espressif's S3-EYE guide), so
   its profile is open drain and not active low.
-- **No ESP32 build of `hello` or `repl`**, so the generic ESP32 board is
-  offered nothing (`fixtures/expect.json` says so). Whether they run without
-  PSRAM is to measure.
+- **Every program needs PSRAM**, BitBang itself does (bitbang-esp32
+  `sdkconfig.bitbang`, *Required*), so the generic ESP32 board is offered
+  nothing: the original ESP32's eFuses don't record external PSRAM, so
+  detection can't tell a WROVER from a WROOM (`fixtures/expect.json` says so).
+  A board file that has `psram` is offered `hello`.
+- **No quad-PSRAM S3 image.** The S3 builds are octal; an R2 board is offered
+  nothing until there is one to test.
+- **No `repl`.** bitbang-esp32's `bitbang_repl` stays a developer example; the
+  installer offers it once it has scripting, when there is something to type
+  at its prompt that a browser flash can't take away.

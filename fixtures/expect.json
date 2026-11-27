@@ -5,10 +5,10 @@
     "installed_table": "ota_8mb",
     "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
     "candidates": [
-      { "board": "esp32s3-cam", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "esp32s3-eye", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "xiao-esp32s3-sense", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "generic-esp32s3", "programs": ["hello", "repl"], "default": "hello", "preselect": "hello" }
+      { "board": "esp32s3-cam", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "esp32s3-eye", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "xiao-esp32s3-sense", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32s3", "programs": ["hello"], "default": "hello", "preselect": "hello" }
     ]
   },
   "xiao-esp32s3-sense.json": {
@@ -17,10 +17,10 @@
     "installed_table": "ota_8mb",
     "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
     "candidates": [
-      { "board": "esp32s3-cam", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "esp32s3-eye", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "xiao-esp32s3-sense", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "generic-esp32s3", "programs": ["hello", "repl"], "default": "hello", "preselect": "hello" }
+      { "board": "esp32s3-cam", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "esp32s3-eye", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "xiao-esp32s3-sense", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32s3", "programs": ["hello"], "default": "hello", "preselect": "hello" }
     ]
   },
   "esp32s3-cam.json": {
@@ -29,8 +29,8 @@
     "installed_table": "ota_8mb",
     "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
     "candidates": [
-      { "board": "esp32s3-cam", "programs": ["camera", "hello", "repl"], "default": "camera", "preselect": "camera" },
-      { "board": "generic-esp32s3", "programs": ["hello", "repl"], "default": "hello", "preselect": "hello" }
+      { "board": "esp32s3-cam", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
+      { "board": "generic-esp32s3", "programs": ["hello"], "default": "hello", "preselect": "hello" }
     ]
   },
   "esp32-cam-ai-thinker-mb.json": {
@@ -39,7 +39,7 @@
     "installed_table": null,
     "installed": null,
     "candidates": [
-      { "board": "esp32-cam-ai-thinker", "programs": ["camera"], "default": "camera", "preselect": "camera" },
+      { "board": "esp32-cam-ai-thinker", "programs": ["camera", "hello"], "default": "camera", "preselect": "camera" },
       { "board": "generic-esp32", "programs": [], "default": null, "preselect": null }
     ]
   }

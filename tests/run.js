@@ -164,22 +164,22 @@ test('null facts agree', () => {
 
 test('a question answered no removes what it says', () => {
     const xiao = catalog.boards.find((b) => b.id === 'xiao-esp32s3-sense');
-    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: false })), ['hello', 'repl']);
-    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: true })), ['camera', 'hello', 'repl']);
-    eq(ids(M.programs(catalog, xiao, eye, {})), ['camera', 'hello', 'repl']);
+    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: false })), ['hello']);
+    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: true })), ['camera', 'hello']);
+    eq(ids(M.programs(catalog, xiao, eye, {})), ['camera', 'hello']);
     const p = M.plan(catalog, eye, { camera_attached: false });
     eq(p.candidates.find((c) => c.board === 'xiao-esp32s3-sense'),
-       { board: 'xiao-esp32s3-sense', programs: ['hello', 'repl'], default: 'hello', preselect: 'hello' });
+       { board: 'xiao-esp32s3-sense', programs: ['hello'], default: 'hello', preselect: 'hello' });
 });
 
 test('psram the facts know is absent overrides the board', () => {
     const f = clone(eye);
     f.psram = { mb: 0, embedded: false, known: true, mode: null };
     const board = catalog.boards.find((b) => b.id === 'esp32s3-cam');
-    eq(ids(M.programs(catalog, board, f)), ['hello', 'repl']);
+    eq(ids(M.programs(catalog, board, f)), []);       // every program needs psram
     // ... and unknown psram leaves the board's word standing (the ESP32-CAM).
     const ai = catalog.boards.find((b) => b.id === 'esp32-cam-ai-thinker');
-    eq(ids(M.programs(catalog, ai, cam)), ['camera']);
+    eq(ids(M.programs(catalog, ai, cam)), ['camera', 'hello']);
 });
 
 test('a build for another psram mode is not offered', () => {
@@ -188,20 +188,20 @@ test('a build for another psram mode is not offered', () => {
     const board = catalog.boards.find((b) => b.id === 'esp32s3-cam');
     eq(ids(M.programs(catalog, board, f)), []);
     f.psram.mode = null;
-    eq(ids(M.programs(catalog, board, f)), ['camera', 'hello', 'repl']);
+    eq(ids(M.programs(catalog, board, f)), ['camera', 'hello']);
 });
 
 test('min_revision', () => {
     const c = clone(catalog);
     c.programs.find((p) => p.id === 'camera').builds.esp32.min_revision = 'v3.0';
     const ai = c.boards.find((b) => b.id === 'esp32-cam-ai-thinker');
-    eq(ids(M.programs(c, ai, cam)), ['camera']);           // v3.0
+    eq(ids(M.programs(c, ai, cam)), ['camera', 'hello']);  // v3.0
     const old = clone(cam);
     old.description = 'ESP32-D0WD-V3 (revision v1.0)';
-    eq(ids(M.programs(c, ai, old)), []);
+    eq(ids(M.programs(c, ai, old)), ['hello']);           // hello has no minimum
     old.description = null;
     old.revision = null;                                  // unknown agrees
-    eq(ids(M.programs(c, ai, old)), ['camera']);
+    eq(ids(M.programs(c, ai, old)), ['camera', 'hello']);
 });
 
 test('revision: description first, then v<major>.<minor>', () => {
@@ -214,8 +214,8 @@ test('revision: description first, then v<major>.<minor>', () => {
 test('rank orders; recommended wins when offered', () => {
     const c = clone(catalog);
     const xiao = c.boards.find((b) => b.id === 'xiao-esp32s3-sense');
-    xiao.recommended = 'repl';
-    eq(M.defaultProgram(xiao, M.programs(c, xiao, eye)).id, 'repl');
+    xiao.recommended = 'hello';
+    eq(M.defaultProgram(xiao, M.programs(c, xiao, eye)).id, 'hello');
     xiao.recommended = 'camera';
     eq(M.defaultProgram(xiao, M.programs(c, xiao, eye, { camera_attached: false })).id, 'hello');
 });
@@ -231,15 +231,15 @@ test('retired programs are not offered; Update follows replaced_by to its end', 
     eq(M.installed(c, eye), { project: 'bitbang_camera', program: 'camera', successor: 'camera3' });
     const p = M.plan(c, eye);
     const eyeBoard = p.candidates.find((x) => x.board === 'esp32s3-eye');
-    eq(eyeBoard.programs, ['camera3', 'hello', 'repl']);
+    eq(eyeBoard.programs, ['camera3', 'hello']);
     eq(eyeBoard.preselect, 'camera3');
 });
 
 test('an update preselects the installed program over the default', () => {
     const f = clone(eye);
-    f.existing.project = 'bitbang_repl';
+    f.existing.project = 'hello';
     const c = M.plan(catalog, f).candidates.find((x) => x.board === 'esp32s3-eye');
-    eq([c.default, c.preselect], ['camera', 'repl']);
+    eq([c.default, c.preselect], ['camera', 'hello']);
 });
 
 test('installed: only bitbang kinds, and unknown projects', () => {

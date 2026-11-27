@@ -92,7 +92,7 @@ CASES = [
     ("replaced_by loop",
      lambda d: [edit(f"programs/{a}.json", setp(["status"], "retired"))(d) or
                 edit(f"programs/{a}.json", setp(["replaced_by"], b))(d)
-                for a, b in (("hello", "repl"), ("repl", "hello"))],
+                for a, b in (("hello", "camera"), ("camera", "hello"))],
      "chain loops"),
     ("overlapping partitions",
      edit("tables.json", setp(["ota_4mb", "partitions", 3, "offset"], "0x200000")),
