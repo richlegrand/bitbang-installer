@@ -28,16 +28,16 @@
       "psram_mode": "octal"
     },
     "esp32": {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bootloader": {
-        "url": "/firmware/camera/0.1.0/esp32/bootloader.bin",
-        "sha256": "37b40ee0c7ee9e4cfeb31a6cea9dbf558dbe2caca9ab48a4e1ca86e06fc0fa5e",
+        "url": "/firmware/camera/0.1.1/esp32/bootloader.bin",
+        "sha256": "72b72816df4fb000fb3d171a277e34126441b3bbb445bf88c650a5d74ab34da9",
         "size": 26160
       },
       "app": {
-        "url": "/firmware/camera/0.1.0/esp32/app.bin",
-        "sha256": "7d6460f3c1f77d6ca5bcaa673e0968381fa4790f3d4b3eb5d79660d931688786",
-        "size": 1861296
+        "url": "/firmware/camera/0.1.1/esp32/app.bin",
+        "sha256": "c29dd741b88a747be534ef4a150c8ac418c0c87ccdfd97780598991656c70b0a",
+        "size": 1864560
       },
       "min_flash_mb": 4,
       "psram_mode": "quad"
