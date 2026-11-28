@@ -4,13 +4,43 @@
   "blurb": "The board's own page: its uptime, its free memory, and a switch for its LED.",
   "status": "active",
   "rank": 50,
-  "needs": ["psram"],
-  "projects": ["hello"],
+  "needs": [
+    "psram"
+  ],
+  "projects": [
+    "hello"
+  ],
   "builds": {
-    "esp32s3": { "version": null, "bootloader": null, "app": null,
-                 "min_flash_mb": 4, "psram_mode": "octal" },
-    "esp32": { "version": null, "bootloader": null, "app": null,
-               "min_flash_mb": 4, "psram_mode": "quad" }
+    "esp32s3": {
+      "version": "0.1.0",
+      "bootloader": {
+        "url": "/firmware/hello/0.1.0/esp32s3/bootloader.bin",
+        "sha256": "5a6f786ee64955c8c687b6a2698b4f3db4dda517b8a573f548ba600b28f7b386",
+        "size": 20976
+      },
+      "app": {
+        "url": "/firmware/hello/0.1.0/esp32s3/app.bin",
+        "sha256": "11075a49e053508a24a94112105f2ffc1437fc8fb4f8c85e6fe968969ffe0259",
+        "size": 1681120
+      },
+      "min_flash_mb": 4,
+      "psram_mode": "octal"
+    },
+    "esp32": {
+      "version": "0.1.0",
+      "bootloader": {
+        "url": "/firmware/hello/0.1.0/esp32/bootloader.bin",
+        "sha256": "f38e6aff6c9ecf3efecac6f5e10cf586b365ccc3109c43e38da75dcf6b5ed548",
+        "size": 26064
+      },
+      "app": {
+        "url": "/firmware/hello/0.1.0/esp32/app.bin",
+        "sha256": "100d549c74f07fa79a5c4c561bba449aae24351bcb3ae45e26b10ca58aa90a7a",
+        "size": 1722032
+      },
+      "min_flash_mb": 4,
+      "psram_mode": "quad"
+    }
   },
   "first": "Your board's page, with its uptime and memory. If it has an LED, switch it from there.",
   "replaced_by": null

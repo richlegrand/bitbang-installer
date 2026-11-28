@@ -145,10 +145,19 @@ def main():
                 failed += 1
                 print(f"FAIL {name}: exit {r.returncode}, wanted {want!r} in:\n{r.stdout}")
         r = run(ROOT / "catalog", tmp / "rel.json", "--release")
-        if r.returncode == 0 or "no photo" not in r.stdout or "not published" not in r.stdout:
+        if r.returncode == 0 or "no photo" not in r.stdout:
             failed += 1
-            print(f"FAIL --release accepted a catalog with no photos or builds:\n{r.stdout}")
-    total = len(CASES) + 2
+            print(f"FAIL --release accepted a catalog with no photos:\n{r.stdout}")
+        # Every build may be published, so unpublish one to see it refused.
+        d = tmp / "c"
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.copytree(ROOT / "catalog", d)
+        edit("programs/hello.json", setp(["builds", "esp32", "version"], None))(d)
+        r = run(d, tmp / "rel2.json", "--release")
+        if r.returncode == 0 or "not published" not in r.stdout:
+            failed += 1
+            print(f"FAIL --release accepted an unpublished build:\n{r.stdout}")
+    total = len(CASES) + 3
     print(f"{total - failed} passed, {failed} failed")
     return 1 if failed else 0
 
