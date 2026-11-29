@@ -1,0 +1,47 @@
+{
+  "id": "waveforms",
+  "name": "Waveforms",
+  "blurb": "The board's pins from your phone: set each to an input, an output or PWM, and watch them on a logic scope.",
+  "status": "active",
+  "rank": 40,
+  "needs": [
+    "psram"
+  ],
+  "projects": [
+    "bitbang_io"
+  ],
+  "builds": {
+    "esp32s3": {
+      "version": "0.1.0",
+      "bootloader": {
+        "url": "/firmware/waveforms/0.1.0/esp32s3/bootloader.bin",
+        "sha256": "0fd22c32b07c0d633fdb229e6a7bf1a6d73bf6c906117eae1a41261f673da944",
+        "size": 20976
+      },
+      "app": {
+        "url": "/firmware/waveforms/0.1.0/esp32s3/app.bin",
+        "sha256": "5c9ea1eb79a1dcdedd4c212858b02b7a608c3622c9ac75d7861c9b16ccd4d725",
+        "size": 1758528
+      },
+      "min_flash_mb": 4,
+      "psram_mode": "octal"
+    },
+    "esp32": {
+      "version": "0.1.0",
+      "bootloader": {
+        "url": "/firmware/waveforms/0.1.0/esp32/bootloader.bin",
+        "sha256": "447d559b0b9130f29680a3ad56c6c56690239923a3ffda739514279edba8ea41",
+        "size": 26064
+      },
+      "app": {
+        "url": "/firmware/waveforms/0.1.0/esp32/app.bin",
+        "sha256": "21b3ac01ee078ba922901f4faa8ee160d3b76bb657c0e95e6faaeb0e97def51a",
+        "size": 1800320
+      },
+      "min_flash_mb": 4,
+      "psram_mode": "quad"
+    }
+  },
+  "first": "Your board's pins, with a scope above them. Pick a pin in the scope's lane to watch it.",
+  "replaced_by": null
+}
