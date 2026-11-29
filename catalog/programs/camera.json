@@ -9,7 +9,8 @@
     "psram"
   ],
   "projects": [
-    "bitbang_camera"
+    "bitbang_camera",
+    "camera"
   ],
   "builds": {
     "esp32s3": {

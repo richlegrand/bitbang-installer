@@ -16,9 +16,10 @@ runs that and the tests.
 ## Beyond the design's examples
 
 - **`projects`** on a program: the app description `project_name` values that
-  mean it is installed. Today's firmware says `bitbang_camera`; once programs
-  are named for their catalog ids (*Firmware requirements*, 6), the id joins
-  the list and the old name stays, for boards already out there.
+  mean it is installed. The examples are named for their catalog ids
+  (*Firmware requirements*, 6): bitbang-esp32's `camera` and `waveforms`
+  were `bitbang_camera` and `bitbang_io`, which stay in the lists for boards
+  already out there.
 - **`min_revision` and `psram_mode`** on a build: what the image was built for.
   The S3 images are built for octal PSRAM (`CONFIG_SPIRAM_MODE_OCT`), which a
   quad-PSRAM S3 (an N8R2, say) can't run; an ESP32 image built with
@@ -36,7 +37,7 @@ runs that and the tests.
   (Nov 2026) so the slot check has something to check.
 - **No photos.** `--release` requires one per board.
 - **Profile values:** `camera.board` is the camera firmware's
-  (bitbang-esp32 `examples/bitbang_camera/main/board.c`): one of `s3-eye`,
+  (bitbang-esp32 `examples/camera/main/board.c`): one of `s3-eye`,
   `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the
   ESP32 one. A board there is its camera pins and its microphone together,
   so the S3-CAM is a board of its own (the S3-EYE's camera pins, no

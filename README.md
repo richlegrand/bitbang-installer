@@ -56,7 +56,7 @@ Needs Python 3 with `jsonschema`, and `gjs` or Node for `tests/run.js`.
 
 1. In bitbang-esp32, from a committed tree:
 
-       tools/release_image.sh bitbang_camera camera 0.1.0 esp32s3 \
+       tools/release_image.sh camera camera 0.1.0 esp32s3 \
            ~/bitbang/bitbang-installer/firmware
 
    It builds from a clean checkout (no `sdkconfig.defaults.local`, so no

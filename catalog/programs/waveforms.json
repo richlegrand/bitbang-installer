@@ -8,7 +8,8 @@
     "psram"
   ],
   "projects": [
-    "bitbang_io"
+    "bitbang_io",
+    "waveforms"
   ],
   "builds": {
     "esp32s3": {
