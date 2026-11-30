@@ -42,10 +42,11 @@ body {
 }
 /* The logo kit's wordmark, solid black on light and solid white on dark as the
    kit asks. Drawn as a mask over --logo rather than as an <img>, so the one
-   file follows both the system theme and data-theme. 145 px is the kit's
-   smallest width on screen; the height keeps the SVG's proportions. */
+   file follows both the system theme and data-theme. 87 px wide, under the
+   kit's 145 px minimum by choice, to sit at the header's text size; the
+   height keeps the SVG's proportions. */
 .brand {
-    width: 145px; aspect-ratio: 330.384 / 88.287; flex: none;
+    width: 87px; aspect-ratio: 330.384 / 88.287; flex: none;
     background: var(--logo);
     -webkit-mask: url(logo.svg) center / contain no-repeat;
     mask: url(logo.svg) center / contain no-repeat;
