@@ -42,13 +42,13 @@ runs that and the tests.
   ESP32 one. A board there is its camera pins and its microphone together,
   so the S3-CAM is a board of its own (the S3-EYE's camera pins, no
   microphone). `led.pin`, `led.active_low` and `led.open_drain` are
-  BitBang's own, on every device (bitbang-esp32
+  bitBang's own, on every device (bitbang-esp32
   `components/bitbang/src/bb_led.c`): the LED switch on the settings page's
   Device tab drives that pin, either way round. `led.open_drain` is for an
   LED a pin driven high could burn: the S3-EYE's, on GPIO 3, lights when the
   pin is let go and must never be driven high (Espressif's S3-EYE guide), so
   its profile is open drain and not active low.
-- **Every program needs PSRAM**, BitBang itself does (bitbang-esp32
+- **Every program needs PSRAM**, bitBang itself does (bitbang-esp32
   `sdkconfig.bitbang`, *Required*), so the generic ESP32 board is offered
   nothing: the original ESP32's eFuses don't record external PSRAM, so
   detection can't tell a WROVER from a WROOM (`fixtures/expect.json` says so).

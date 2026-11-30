@@ -14,9 +14,9 @@ adding its record here and its entry there.
 
 | File | Board | Note |
 |---|---|---|
-| `esp32s3-eye.json` | ESP32-S3-EYE | running BitBang camera |
-| `xiao-esp32s3-sense.json` | Seeed Studio XIAO ESP32S3 Sense, camera on | running BitBang camera |
-| `esp32s3-cam.json` | generic ESP32-S3-CAM (16 MB flash) | running BitBang camera |
+| `esp32s3-eye.json` | ESP32-S3-EYE | running bitBang camera |
+| `xiao-esp32s3-sense.json` | Seeed Studio XIAO ESP32S3 Sense, camera on | running bitBang camera |
+| `esp32s3-cam.json` | generic ESP32-S3-CAM (16 MB flash) | running bitBang camera |
 | `esp32-cam-ai-thinker-mb.json` | AI-Thinker ESP32-CAM on its CH340 programmer board | running Espressif AT firmware |
 
 These were read before two fixes to the spike, so they differ from what it

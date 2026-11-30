@@ -1,7 +1,7 @@
 # bitbang-installer
 
-The BitBang web installer: a page on bitba.ng that takes an ESP32 board from a
-drawer to its BitBang link, over Web Serial, with nothing installed on the
+The bitBang web installer: a page on bitba.ng that takes an ESP32 board from a
+drawer to its bitBang link, over Web Serial, with nothing installed on the
 computer. Private for now.
 
 The design is `web-installer.md` in bitbang-docs.

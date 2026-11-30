@@ -202,7 +202,7 @@ function start() {
         return;
     }
     show('connect',
-        h('h1', 'Put BitBang on your board'),
+        h('h1', 'Put bitBang on your board'),
         h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from your phone.'),
         h('ol',
             h('li', 'Plug the board into this computer with a USB cable. Some cables only charge; '
@@ -443,7 +443,7 @@ function existing() {
 
     if (ex.kind === 'bitbang') {
         const p = inst && inst.program && programById(inst.program);
-        const name = p ? `BitBang ${p.name}` : `the BitBang example ${ex.project}`;
+        const name = p ? `bitBang ${p.name}` : `the bitBang example ${ex.project}`;
         const canUpdate = !!(p && S.plan.installed_table);
         // Fresh install unless the person chose otherwise here before: the
         // choice that always works, from a clean start.
@@ -469,7 +469,7 @@ function existing() {
     const secs = Math.round((mb || 4) * 1024 * 1024 / (writeRate(S.facts) * 1.5));
     show('existing', backLink(),
         h('h1', ex.project ? `This board has ${ex.project} on it` : 'This board has other firmware on it'),
-        h('p', 'Installing BitBang replaces it.'),
+        h('p', 'Installing bitBang replaces it.'),
         h('label.choice',
             h('input', { type: 'checkbox', checked: S.backup, onchange: (e) => { S.backup = e.target.checked; } }),
             h('span.name', 'Save a backup first'),
@@ -492,7 +492,7 @@ function program() {
         show('program', backLink(),
             h('h1', 'Nothing runs on this board yet'),
             h('p', S.board.generic
-                ? `There's no BitBang program for an unrecognized ${M.chipName(S.catalog, S.facts.chip)} board yet.`
+                ? `There's no bitBang program for an unrecognized ${M.chipName(S.catalog, S.facts.chip)} board yet.`
                 : 'None of the programs fits what this board has.'),
             h('div.actions', h('button', { type: 'button', onclick: restart }, 'Start over')));
         return;
@@ -909,7 +909,7 @@ async function provisioning(net, password) {
             return;
         }
         if (e.stage === 'server') {
-            show('wifi', h('h1', 'Your network may block BitBang'),
+            show('wifi', h('h1', 'Your network may block bitBang'),
                 h('p', `The board joined ${net.ssid} but can't reach bitba.ng. Some networks block it: try another, `
                     + 'such as a phone\'s hotspot.'),
                 h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiScan) }, 'Pick another network')));
