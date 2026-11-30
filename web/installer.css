@@ -13,6 +13,7 @@
     --bad: #b42318;
     --bad-bg: #fdecea;
     --code: #f1f0eb;
+    --logo: #000000;
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -20,14 +21,14 @@
         --bg: #161615; --panel: #1f1f1d; --text: #ecebe6; --muted: #a09f98;
         --line: #34332f; --accent: #5b9bff; --accent-text: #0b1020; --soft: #1d2a40;
         --good: #4ac26b; --warn-bg: #3a2f12; --warn-line: #8a6d1f; --bad: #ff7b72;
-        --bad-bg: #3b1b19; --code: #2a2a27; color-scheme: dark;
+        --bad-bg: #3b1b19; --code: #2a2a27; --logo: #ffffff; color-scheme: dark;
     }
 }
 :root[data-theme="dark"] {
     --bg: #161615; --panel: #1f1f1d; --text: #ecebe6; --muted: #a09f98;
     --line: #34332f; --accent: #5b9bff; --accent-text: #0b1020; --soft: #1d2a40;
     --good: #4ac26b; --warn-bg: #3a2f12; --warn-line: #8a6d1f; --bad: #ff7b72;
-    --bad-bg: #3b1b19; --code: #2a2a27; color-scheme: dark;
+    --bad-bg: #3b1b19; --code: #2a2a27; --logo: #ffffff; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -39,7 +40,16 @@ body {
     display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px;
     padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
 }
-.brand { font-weight: 700; letter-spacing: 0.02em; }
+/* The logo kit's wordmark, solid black on light and solid white on dark as the
+   kit asks. Drawn as a mask over --logo rather than as an <img>, so the one
+   file follows both the system theme and data-theme. 145 px is the kit's
+   smallest width on screen; the height keeps the SVG's proportions. */
+.brand {
+    width: 145px; aspect-ratio: 330.384 / 88.287; flex: none;
+    background: var(--logo);
+    -webkit-mask: url(logo.svg) center / contain no-repeat;
+    mask: url(logo.svg) center / contain no-repeat;
+}
 .steps { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0; padding: 0;
          font-size: 13px; color: var(--muted); }
 .steps li.now { color: var(--text); font-weight: 600; }
