@@ -13,31 +13,31 @@
   ],
   "builds": {
     "esp32s3": {
-      "version": "0.1.1",
+      "version": "0.1.2",
       "bootloader": {
-        "url": "/firmware/waveforms/0.1.1/esp32s3/bootloader.bin",
-        "sha256": "81af182281d4b2cde28d0811e2411ecf1607344c9f1fd2112d10c543f447821e",
+        "url": "/firmware/waveforms/0.1.2/esp32s3/bootloader.bin",
+        "sha256": "6f1cbd913de46411ec1773dca941d3ed146d128b30efc4e8301c6bb5509b66ce",
         "size": 20976
       },
       "app": {
-        "url": "/firmware/waveforms/0.1.1/esp32s3/app.bin",
-        "sha256": "c52a12076c64521c96be66cea9a586ccd7ee3ac7d88b4546e0d227edaa3c78c2",
-        "size": 1795888
+        "url": "/firmware/waveforms/0.1.2/esp32s3/app.bin",
+        "sha256": "c938da181ff8d752a04c8e2513198b2f457d392bc0d6a6ed87a621cc6e0ba00e",
+        "size": 1796544
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "esp32": {
-      "version": "0.1.1",
+      "version": "0.1.2",
       "bootloader": {
-        "url": "/firmware/waveforms/0.1.1/esp32/bootloader.bin",
-        "sha256": "94453b621ac34afa70a3075627ee190fce403c3f150cdc2d5ab3b21defc66945",
+        "url": "/firmware/waveforms/0.1.2/esp32/bootloader.bin",
+        "sha256": "6990bfe1fa8af1f617e2aadc98782575db965f2d40c761539b18765e9098b0ba",
         "size": 26064
       },
       "app": {
-        "url": "/firmware/waveforms/0.1.1/esp32/app.bin",
-        "sha256": "5f5d84973664e8e7ac1f0cf686ea8d94f67035fa50fa129eb95330dfc5e113ab",
-        "size": 1836816
+        "url": "/firmware/waveforms/0.1.2/esp32/app.bin",
+        "sha256": "c3b3f345d7bce81e70a246d310c2552bc45048935a7957a06d5fb2022294a4e5",
+        "size": 1837520
       },
       "min_flash_mb": 4,
       "psram_mode": "quad"
