@@ -215,6 +215,28 @@ function browserName() {
     return name || 'a browser';
 }
 
+// Which boards work, on the first screen, since links come straight here.
+// From the catalog, so it grows with it: the families some program has a
+// build for, and the boards that have been installed on for real.
+function whichBoards() {
+    const cat = S.catalog;
+    const built = new Set(cat.programs.filter((p) => p.status === 'active')
+        .flatMap((p) => Object.keys(p.builds)));
+    // Newest family first: the S3 is the one to buy.
+    const chips = Object.keys(cat.chips).filter((c) => built.has(c)).reverse()
+        .map((c) => cat.chips[c].name);
+    const boards = cat.boards.filter((b) => b.status === 'active' && b.tested)
+        .map((b) => b.name).sort();
+    return h('section.boards',
+        h('h2', 'Which boards work?'),
+        h('p', 'Just about any board with an ', chips.join(' or an '), ', and PSRAM. These have been '
+            + 'tested, and the installer sets up their camera, mic and LED for you:'),
+        h('ul', boards.map((n) => h('li', n))),
+        h('p.small.muted', 'Support for more processors is coming. If you would like your processor or '
+            + 'board supported, please ',
+          extLink('https://github.com/richlegrand/bitbang-esp32/issues', 'submit an issue'), '.'));
+}
+
 // How this works, and what it keeps (nothing): the footnote to the lead's
 // asterisk, under everything else on the first screen.
 function footnote() {
@@ -235,7 +257,8 @@ function start() {
             h('p', 'To give bitBang a try, open this page in Chrome or Edge on a Windows, Mac, Linux or '
                 + 'ChromeOS computer. Or build it yourself: ', extLink(QUICKSTART, 'the bitbang-esp32 quick start'),
               '.'),
-            devHint());
+            devHint(),
+            whichBoards());
         return;
     }
     show('connect',
@@ -250,6 +273,7 @@ function start() {
         h('div.actions',
             h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect')),
         devHint(),
+        whichBoards(),
         footnote());
 }
 

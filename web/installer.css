@@ -65,6 +65,8 @@ code, pre, .url { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospa
 main { max-width: 760px; margin: 0 auto; padding: 24px 16px 32px; }
 h1 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; }
 h2 { font-size: 18px; margin: 24px 0 8px; }
+.boards { margin-top: 32px; padding-top: 8px; border-top: 1px solid var(--line); }
+.boards ul { margin: 8px 0; padding-left: 22px; }
 p { margin: 8px 0; }
 .lead { font-size: 18px; color: var(--muted); }
 .muted { color: var(--muted); font-weight: normal; }
