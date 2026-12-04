@@ -1,9 +1,15 @@
 # Catalog
 
-The boards and programs the installer knows (bitbang-docs `web-installer.md`,
-*The catalog*). One file per entry; `../tools/build_catalog.py` validates them
-and writes `web/catalog.json`, the one file the page loads. `../check.sh`
-runs that and the tests.
+The boards and programs the installer knows: what a board is, what it can
+run, and which one to suggest. It's data, not code, so adding a board is
+adding a file, and the rules that read it are small enough to fit on one
+screen (*Matching*).
+
+## Files
+
+One file per entry; `../tools/build_catalog.py` validates them against
+`schema/` and writes `web/catalog.json`, the one file the page loads. The
+page never reads this directory. `../check.sh` runs that and the tests.
 
 - `boards/<id>.json`, with its photo beside it as `<id>.jpg`
 - `programs/<id>.json`
@@ -13,29 +19,135 @@ runs that and the tests.
 - `usb.json` -- the port chooser's USB IDs
 - `schema/` -- JSON Schema for each
 
-## Beyond the design's examples
+## Boards
 
-- **`projects`** on a program: the app description `project_name` values that
-  mean it is installed. The examples are named for their catalog ids
-  (*Firmware requirements*, 6): bitbang-esp32's `camera` and `waveforms`
-  were `bitbang_camera` and `bitbang_io`, which stay in the lists for boards
-  already out there.
-- **`min_revision` and `psram_mode`** on a build: what the image was built for.
-  The S3 images are built for octal PSRAM (`CONFIG_SPIRAM_MODE_OCT`), which a
-  quad-PSRAM S3 (an N8R2, say) can't run; an ESP32 image built with
-  `esp32_rev3` refuses to boot below v3.0. A board whose facts say otherwise
-  isn't offered the build; unknown facts agree.
-- **Generic boards** are not files: `generic-<chip>` is made by the matcher for
-  every supported family, with no pins and only what detection saw (PSRAM,
-  when the eFuses know it).
+```json
+{
+  "id": "xiao-esp32s3-sense",
+  "name": "Seeed Studio XIAO ESP32S3 Sense",
+  "status": "active",
+  "tested": "2026-11-13",
+  "photo": null,
+  "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
+  "has": ["camera", "mic", "led", "sdcard", "psram"],
+  "profile": { "camera.board": "xiao-s3", "led.pin": 21, "led.active_low": true },
+  "questions": [
+    { "id": "camera_attached", "text": "Is the camera board clipped on?",
+      "photo": null, "if_no": { "remove": ["camera"] } }
+  ],
+  "recommended": null,
+  "buy": {}
+}
+```
 
-## Not real yet
+- **`match`** is what reading the board must see for it to be a candidate.
+  Only facts go here, and a fact the read couldn't get (`null`) doesn't rule
+  a board out.
+- **`has`** is what the board can do, from a fixed list in the schema
+  (`camera`, `mic`, `speaker`, `led`, `rgb-led`, `button`, ...). A new one is
+  a schema change, reviewed like code.
+- **`profile`** is how the board is wired, as the settings the firmware keeps
+  it under; the installer writes them when it sets the board up. Programs
+  never read it, the device does, so one image serves every board of a chip.
+- **`tested`** is when one was last installed on a real board, or `null`.
+- **`status`** is `active`, or `discontinued`: still recognized and
+  installable, so someone who has one gets the right programs, but no longer
+  suggested for buying.
 
-- **Builds are unpublished.** `version`, `url` and `sha256` are null, and the
-  build reports each as a warning; `--release` makes them errors, and
-  downloads and checks each once they are set. Sizes are from local builds
-  (Nov 2026) so the slot check has something to check.
-- **No photos.** `--release` requires one per board.
+## Programs
+
+```json
+{
+  "id": "camera",
+  "name": "Live video",
+  "blurb": "Video from the board's camera, on your phone, from anywhere.",
+  "source": "https://github.com/richlegrand/bitbang-esp32/tree/main/examples/camera",
+  "status": "active",
+  "rank": 100,
+  "needs": ["camera", "psram"],
+  "projects": ["bitbang_camera", "camera"],
+  "builds": {
+    "esp32s3": { "version": "0.1.3", "bootloader": { "url": "...", "sha256": "...", "size": 21072 },
+                 "app": { "url": "...", "sha256": "...", "size": 1854800 },
+                 "min_flash_mb": 4, "psram_mode": "octal" }
+  },
+  "replaced_by": null
+}
+```
+
+- **`needs`** is matched against a board's `has`. A program never names
+  boards.
+- **`builds`** has one image per chip family, not per board: a board's
+  differences travel in its profile. Fewer images to build and test, and a
+  new board needs no new build.
+- **`min_revision` and `psram_mode`** on a build say what the image was built
+  for. The S3 images are built for octal PSRAM, which a quad-PSRAM S3 (an
+  N8R2, say) can't run; an ESP32 image built for revision 3 won't boot below
+  v3.0. A board whose facts disagree isn't offered the build; unknown facts
+  agree.
+- **`rank`** orders the programs a board can run; the highest is suggested.
+  The idea behind it: the most striking thing the board can do with nothing
+  else attached.
+- **`projects`** are the app `project_name` values that mean the program is
+  already installed, so the page can offer an update. Old names stay in the
+  list (`bitbang_camera`) for boards already out there.
+- **`source`** is shown beside the blurb; **`first`**, if present, is what
+  the last screen says to try first.
+- **`status`** is `active`, or `retired`: not offered for a fresh install.
+  `replaced_by` names its successor, which an update follows to the end of
+  the chain.
+
+Builds are immutable: each lives at a path with its version in it, with its
+hash beside it, and the catalog only points at them. Rolling back a bad
+release is pointing an entry at the previous build.
+
+## Matching
+
+```
+candidates(facts)      = boards whose match agrees with facts (null agrees)
+                         + generic(facts.chip)
+programs(board, facts) = programs that are active (or the installed one's successor)
+                         and need nothing the board lacks
+                         and have a build for the chip that fits
+suggested              = board.recommended, else the highest rank
+```
+
+That's all of it, in `../web/match.js`, with tests in `../tests/run.js`. It's
+deliberately too small to grow into a rule language. The details:
+
+- **Flash** is the detected size, halved when the chip reports it aliased.
+  It picks the partition table: the largest that fits.
+- **A board's capabilities** are its `has`, less what a *no* to one of its
+  questions removes (unanswered counts as yes), with `psram` settled by the
+  eFuses when they know: added when they see some, removed when they see
+  none, left to the board when they can't tell (the ESP32-CAM).
+- **Generic boards** aren't files: `generic-<chip>` is made for every family,
+  with no pins and only what reading the board saw. Candidates are sorted by
+  id, with the generic board last.
+- **An update** preselects the installed program's successor, when the board
+  is offered it.
+- **Refusals** come first, in this order: locked (secure boot or flash
+  encryption), flash that doesn't answer, a family no program has a build
+  for, flash too small for any table.
+
+## Questions
+
+Two kinds, and no others:
+
+1. **Which board?** Asked whenever more than one board is a candidate, with
+   their photos. It comes from the data; no entry declares it.
+2. **A board's own questions**, for what that board may or may not have.
+   Each can only remove capabilities (`if_no.remove`), so a question can
+   narrow what's offered but never invent something.
+
+Anything more conditional than that is a change to the flow, made in code.
+
+## Notes
+
+- **An unpublished build** has `version`, `url` and `sha256` null, which the
+  build reports as warnings; `--release` makes them errors, and downloads
+  and checks each one that is set.
+- **No photos yet.** `--release` requires one per board.
 - **Profile values:** `camera.board` is the camera firmware's
   (bitbang-esp32 `examples/camera/main/board.c`): one of `s3-eye`,
   `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the

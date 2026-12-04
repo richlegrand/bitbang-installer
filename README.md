@@ -2,9 +2,9 @@
 
 The bitBang web installer: a page on bitba.ng that takes an ESP32 board from a
 drawer to its bitBang link, over Web Serial, with nothing installed on the
-computer. Private for now.
+computer.
 
-The design is `web-installer.md` in bitbang-docs.
+How it decides what to offer a board is in `catalog/README.md`.
 
 ## Layout
 
@@ -23,10 +23,9 @@ The design is `web-installer.md` in bitbang-docs.
 
   On localhost (or with `?dev`) a Developer panel starts the flow from a
   fixture or a pasted facts record instead of a board, picks which failure the
-  simulation reports, and shows the facts and the plan -- the design's preview
-  page.
-- `catalog/` -- the boards and programs (design, *The catalog*); see its
-  README.
+  simulation reports, and shows the facts and the plan.
+- `catalog/` -- the boards and programs, and how a board is matched to them;
+  see its README.
 - `firmware/` -- release images, as `/firmware/` serves them (not in git).
 - `fixtures/` -- facts records read from real boards, and `expect.json`, what
   each should be offered.
