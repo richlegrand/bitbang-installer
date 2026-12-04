@@ -219,12 +219,11 @@ function browserName() {
 // asterisk, under everything else on the first screen.
 function footnote() {
     return h('p.small.muted',
-        '* This uses Espressif\'s ', extLink('https://github.com/espressif/esptool-js', 'esptool-js'),
-        ', which lets a browser program and talk to an ESP32 over USB (Web Serial, in Chrome and Edge). '
-        + 'This page uses it, which makes giving bitBang a try pretty darn easy. No data of any kind is '
-        + 'collected: what the page reads from your board, and your Wi-Fi password, go only between this '
-        + 'browser and the board. The complete source to this installer is ',
-        extLink('https://github.com/richlegrand/bitbang-installer', 'here'), '.');
+        '* This installer uses Espressif\'s ', extLink('https://github.com/espressif/esptool-js', 'esptool-js'),
+        ', which lets a browser program and talk to an ESP32 over USB (requires Chrome or Edge). It\'s '
+        + 'quicker and simpler than ', extLink(QUICKSTART, 'building and uploading with ESP-IDF'),
+        '. Whatever information is provided to this utility stays local and private. The complete source '
+        + 'to this utility is ', extLink('https://github.com/richlegrand/bitbang-installer', 'here'), '.');
 }
 
 function start() {
