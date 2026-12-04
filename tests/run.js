@@ -250,6 +250,18 @@ test('installed: only bitbang kinds, and unknown projects', () => {
     eq(M.installed(catalog, { existing: null }), null);
 });
 
+test('installed: a project the catalog lists is bitBang, whatever the read guessed', () => {
+    // The examples lost their bitbang_ prefix (Nov 29): a board running
+    // waveforms read as kind other, and got no Update choice.
+    const f = clone(eye);
+    Object.assign(f.existing, { kind: 'other', project: 'waveforms' });
+    eq(M.isBitbang(catalog, f.existing), true);
+    eq(M.installed(catalog, f), { project: 'waveforms', program: 'waveforms', successor: 'waveforms' });
+    f.existing.project = 'somebody_elses';
+    eq(M.isBitbang(catalog, f.existing), false);
+    eq(M.installed(catalog, f), null);
+});
+
 test('installed table must agree in every partition', () => {
     const f = clone(eye);
     f.existing.partitions[2].size -= 0x1000;

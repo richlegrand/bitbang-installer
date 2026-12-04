@@ -2,6 +2,7 @@
   "id": "waveforms",
   "name": "Waveforms",
   "blurb": "The board's pins from your phone: set each to an input, an output or PWM, and watch them on a logic scope.",
+  "source": "https://github.com/richlegrand/bitbang-esp32/tree/main/examples/waveforms",
   "status": "active",
   "rank": 40,
   "needs": [
@@ -13,31 +14,31 @@
   ],
   "builds": {
     "esp32s3": {
-      "version": "0.1.2",
+      "version": "0.1.3",
       "bootloader": {
-        "url": "/firmware/waveforms/0.1.2/esp32s3/bootloader.bin",
-        "sha256": "6f1cbd913de46411ec1773dca941d3ed146d128b30efc4e8301c6bb5509b66ce",
-        "size": 20976
+        "url": "/firmware/waveforms/0.1.3/esp32s3/bootloader.bin",
+        "sha256": "a691c176a4bd0c20a7cb75aea0380fa61ff496b2e2cbec30abcac513b494a769",
+        "size": 21072
       },
       "app": {
-        "url": "/firmware/waveforms/0.1.2/esp32s3/app.bin",
-        "sha256": "c938da181ff8d752a04c8e2513198b2f457d392bc0d6a6ed87a621cc6e0ba00e",
-        "size": 1796544
+        "url": "/firmware/waveforms/0.1.3/esp32s3/app.bin",
+        "sha256": "1a186ec83ed90294158f51572672f8ef28d42000b415bd63e18c1113e9f02320",
+        "size": 1797120
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "esp32": {
-      "version": "0.1.2",
+      "version": "0.1.3",
       "bootloader": {
-        "url": "/firmware/waveforms/0.1.2/esp32/bootloader.bin",
-        "sha256": "6990bfe1fa8af1f617e2aadc98782575db965f2d40c761539b18765e9098b0ba",
-        "size": 26064
+        "url": "/firmware/waveforms/0.1.3/esp32/bootloader.bin",
+        "sha256": "5b93d68d1ff48f289caf6ae89f105ca14958d9670d8291458556c85725ea10ca",
+        "size": 26160
       },
       "app": {
-        "url": "/firmware/waveforms/0.1.2/esp32/app.bin",
-        "sha256": "c3b3f345d7bce81e70a246d310c2552bc45048935a7957a06d5fb2022294a4e5",
-        "size": 1837520
+        "url": "/firmware/waveforms/0.1.3/esp32/app.bin",
+        "sha256": "4aea4ec02c681d98d77e6fec2cc9cc3e0e9df4643501c27b2f162b195f69af62",
+        "size": 1838080
       },
       "min_flash_mb": 4,
       "psram_mode": "quad"

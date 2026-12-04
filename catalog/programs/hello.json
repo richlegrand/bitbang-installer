@@ -2,6 +2,7 @@
   "id": "hello",
   "name": "Hello",
   "blurb": "The board's own page: its uptime, its free memory, and a switch for its LED.",
+  "source": "https://github.com/richlegrand/bitbang-esp32/tree/main/examples/hello",
   "status": "active",
   "rank": 50,
   "needs": [
@@ -42,6 +43,5 @@
       "psram_mode": "quad"
     }
   },
-  "first": "Your board's page, with its uptime and memory. If it has an LED, switch it from there.",
   "replaced_by": null
 }

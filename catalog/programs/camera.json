@@ -2,6 +2,7 @@
   "id": "camera",
   "name": "Live video",
   "blurb": "Video from the board's camera, on your phone, from anywhere.",
+  "source": "https://github.com/richlegrand/bitbang-esp32/tree/main/examples/camera",
   "status": "active",
   "rank": 100,
   "needs": [

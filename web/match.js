@@ -165,11 +165,21 @@ export function defaultProgram(board, offered) {
     return offered.find((p) => p.id === board.recommended) || offered[0] || null;
 }
 
+// Whether the board runs bitBang: the board read's guess from the project
+// name (device.js), or a project name some program in the catalog lists.
+// The read's guess alone missed the examples once they lost their bitbang_
+// prefix (camera, waveforms): only the catalog knows every name.
+export function isBitbang(catalog, ex) {
+    if (!ex || !ex.project) return false;
+    return ex.kind === 'bitbang'
+        || (ex.kind === 'other' && catalog.programs.some((p) => p.projects.includes(ex.project)));
+}
+
 // The program now on the board, from its app description's project name, and
 // where an update goes: the end of its replaced_by chain.
 export function installed(catalog, facts) {
     const ex = facts.existing;
-    if (!ex || ex.kind !== 'bitbang' || !ex.project) return null;
+    if (!isBitbang(catalog, ex)) return null;
     const program = catalog.programs.find((p) => p.projects.includes(ex.project));
     if (!program) return { project: ex.project, program: null, successor: null };
     return { project: ex.project, program: program.id, successor: successor(catalog, program.id) };

@@ -31,6 +31,8 @@ const S = {
     actionPicked: false,  // the person chose it, rather than taking the default
     backup: false,
     program: null,
+    local: null,          // a .bin from this computer instead of a program (readLocal)
+    localPicked: false,   // the program step's "a file from this computer" is chosen
     installFailures: 0,
     device: null,
     ssid: null,
@@ -141,7 +143,8 @@ async function rereadTo(stepId) {
     const resume = { step: stepId, board: S.board && S.board.id, answers: S.answers };
     await closeDevice();
     Object.assign(S, { plan: null, board: null, answers: {}, action: 'fresh', actionPicked: false,
-                       backup: false, program: null, installFailures: 0, written: false });
+                       backup: false, program: null, local: null, localPicked: false,
+                       installFailures: 0, written: false });
     history.length = 0;
     go(reading, resume);
 }
@@ -164,6 +167,7 @@ function restart() {
     closeDevice();
     Object.assign(S, { simulated: false, port: null, manual: false, facts: null, plan: null,
                        board: null, answers: {}, action: 'fresh', backup: false, program: null,
+                       local: null, localPicked: false,
                        installFailures: 0, device: null, ssid: null, written: false,
                        actionPicked: false, busy: false });
     history.length = 0;
@@ -191,19 +195,53 @@ function boardsInPlan() {
 
 // --- Step 0 and 1: browser, and choosing the port --------------------------
 
+const REPO = 'https://github.com/richlegrand/bitbang-esp32';
+const QUICKSTART = `${REPO}#add-bitbang-to-your-project`;
+const extLink = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+
+// The browser, by name, for the page that says this one can't do it. A guess
+// from the user agent; only ever shown, never acted on.
+function browserName() {
+    const ua = navigator.userAgent;
+    const mobile = /Android|iPhone|iPad|Mobile/.test(ua);
+    const name = /Firefox\//.test(ua) ? 'Firefox'
+        : /Edg\//.test(ua) ? 'Edge'
+        : /OPR\//.test(ua) ? 'Opera'
+        : /SamsungBrowser\//.test(ua) ? 'Samsung Internet'
+        : /Chrome\//.test(ua) ? 'Chrome'
+        : /Safari\//.test(ua) ? 'Safari'
+        : null;
+    if (mobile) return name ? `${name} on a phone or tablet` : 'a phone or tablet browser';
+    return name || 'a browser';
+}
+
+// How this works, and what it keeps (nothing): the footnote to the lead's
+// asterisk, under everything else on the first screen.
+function footnote() {
+    return h('p.small.muted',
+        '* This uses Espressif\'s ', extLink('https://github.com/espressif/esptool-js', 'esptool-js'),
+        ', which lets a browser program and talk to an ESP32 over USB (Web Serial, in Chrome and Edge). '
+        + 'This page uses it, which makes giving bitBang a try pretty darn easy. No data of any kind is '
+        + 'collected: what the page reads from your board, and your Wi-Fi password, go only between this '
+        + 'browser and the board. The complete source to this installer is ',
+        extLink('https://github.com/richlegrand/bitbang-installer', 'here'), '.');
+}
+
 function start() {
     if (!('serial' in navigator)) {
         show('connect',
             h('h1', 'This browser can\'t reach USB boards'),
-            h('p.lead', 'Installing needs Web Serial, which Chrome and Edge have on a computer. '
-                + 'Firefox, Safari and phones don\'t.'),
-            h('p', 'Open this page in Chrome or Edge on a Windows, Mac, Linux or ChromeOS computer.'),
+            h('p.lead', `You're using ${browserName()}. Installing needs Web Serial, which only Chrome and Edge `
+                + 'have, on a computer.'),
+            h('p', 'To give bitBang a try, open this page in Chrome or Edge on a Windows, Mac, Linux or '
+                + 'ChromeOS computer. Or build it yourself: ', extLink(QUICKSTART, 'the bitbang-esp32 quick start'),
+              '.'),
             devHint());
         return;
     }
     show('connect',
         h('h1', 'Put bitBang on your board'),
-        h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from your phone.'),
+        h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from your phone.*'),
         h('ol',
             h('li', 'Plug the board into this computer with a USB cable. Some cables only charge; '
                 + 'if nothing shows up, try another.'),
@@ -211,9 +249,9 @@ function start() {
                 + 'close it, and unplug the board and plug it back in.'),
             h('li', 'Press ', h('b', 'Connect'), ' and pick the board in the list your browser shows.')),
         h('div.actions',
-            h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect'),
-            h('button.link', { type: 'button', onclick: () => choosePort(true) }, 'My board isn\'t in the list')),
-        devHint());
+            h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect')),
+        devHint(),
+        footnote());
 }
 
 function devHint() {
@@ -247,7 +285,9 @@ function noPort(showAll) {
               ' group (log out and back in after adding it).')),
         h('div.actions',
             h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Try again'),
-            !showAll && h('button.link', { type: 'button', onclick: () => choosePort(true) }, 'Show every port')));
+            !showAll && h('button.link', { type: 'button', onclick: () => choosePort(true) },
+                'My board isn\'t in the list')),
+        !showAll && h('p.small.muted', 'That shows every serial port, not just the ones that look like boards.'));
 }
 
 // --- Steps 2 and 3: reach the ROM and read the board -----------------------
@@ -441,7 +481,7 @@ function existing() {
     const inst = S.plan.installed;
     const mb = M.flashMb(S.facts);
 
-    if (ex.kind === 'bitbang') {
+    if (M.isBitbang(S.catalog, ex)) {
         const p = inst && inst.program && programById(inst.program);
         const name = p ? `bitBang ${p.name}` : `the bitBang example ${ex.project}`;
         const canUpdate = !!(p && S.plan.installed_table);
@@ -503,19 +543,105 @@ function program() {
         const p = programById(id);
         const installedNow = S.plan.installed && S.plan.installed.successor === id;
         return h('label.choice',
-            h('input', { type: 'radio', name: 'program', value: id, checked: S.program === id,
-                         onchange: () => { S.program = id; } }),
+            h('input', { type: 'radio', name: 'program', value: id, checked: !S.localPicked && S.program === id,
+                         onchange: () => { S.program = id; S.localPicked = false; problem.textContent = ''; } }),
             h('span.name', p.name,
               id === c.default && h('span.tag', 'Suggested'),
               installedNow && h('span.tag', 'Installed now')),
-            h('span.desc', p.blurb));
+            h('span.desc', p.blurb, p.source && [' ', extLink(p.source, 'Source')]));
     });
+    const problem = h('p.small', { role: 'alert' });
+    const fileInfo = h('span.desc', S.local ? localSummary(S.local)
+        : 'A .bin you built: an app (build/<project>.bin), a merged image, or a backup saved here.');
+    const file = h('input', { type: 'file', accept: '.bin,application/octet-stream',
+        onchange: async (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            S.localPicked = true;
+            localRadio.checked = true;
+            try {
+                S.local = readLocal(f.name, new Uint8Array(await f.arrayBuffer()));
+                fileInfo.textContent = localSummary(S.local);
+                problem.textContent = '';
+                log(`-- local file: ${f.name}, ${S.local.kind}, ${S.local.data.length} bytes`);
+            } catch (err) {
+                S.local = null;
+                fileInfo.textContent = '';
+                problem.textContent = `${f.name}: ${err.message}`;
+            }
+        } });
+    const localRadio = h('input', { type: 'radio', name: 'program', value: '', checked: S.localPicked,
+        onchange: () => { S.localPicked = true; } });
+    const go_ = () => {
+        if (S.localPicked && !S.local) { problem.textContent = 'Choose a .bin file first.'; return; }
+        go(S.backup ? backup : install);
+    };
     show('program', backLink(),
         h('h1', S.action === 'update' ? 'Update to' : 'What should it run?'),
         h('p.muted', S.board.name),
-        h('div.choices', list),
-        h('div.actions', h('button.primary', { type: 'button',
-            onclick: () => go(S.backup ? backup : install) }, S.action === 'update' ? 'Update' : 'Install')));
+        h('div.choices', list,
+            h('label.choice', localRadio, h('span.name', 'A file from this computer'), fileInfo, file)),
+        problem,
+        h('div.actions', h('button.primary', { type: 'button', onclick: go_ },
+            S.action === 'update' ? 'Update' : 'Install')));
+}
+
+// --- A .bin from this computer -----------------------------------------------
+
+// The ESP image header's chip ID for each chip the catalog knows (esptool's
+// IMAGE_CHIP_ID): a file built for another chip is refused before anything
+// is written.
+const IMAGE_CHIP_IDS = { esp32: 0x0000, esp32s2: 0x0002, esp32c3: 0x0005, esp32s3: 0x0009,
+                         esp32c6: 0x000d, esp32h2: 0x0010, esp32p4: 0x0012 };
+
+const u32 = (d, i) => (d[i] | (d[i + 1] << 8) | (d[i + 2] << 16) | (d[i + 3] << 24)) >>> 0;
+const cstr = (d, i, n) => new TextDecoder().decode(d.subarray(i, i + n)).replace(/\0.*$/s, '');
+
+// An app's description (esp_app_desc_t), right after an image's first
+// segment header, if it has one: its project name and version.
+function appDesc(d, at) {
+    if (at + 0x70 > d.length || u32(d, at + 0x20) !== 0xabcd5432) return null;
+    return { version: cstr(d, at + 0x30, 32), project: cstr(d, at + 0x50, 32) };
+}
+
+// What a .bin is, or why it won't do. Two kinds:
+// - merged: everything from 0x0 -- idf.py merge-bin's output, or a backup
+//   saved by this page -- with the partition table at 0x8000. Written whole.
+// - app: an app image alone (build/<project>.bin), written to the first app
+//   slot after this page's boot loader and partition table, like a program.
+function readLocal(name, data) {
+    const chip = S.facts.chip;
+    const want = IMAGE_CHIP_IDS[chip];
+    const bl = parseInt(S.catalog.chips[chip].bootloader, 16);
+    const flash = (M.flashMb(S.facts) || 4) * 1048576;
+    const chipOk = (at) => want === undefined || (data[at + 12] | (data[at + 13] << 8)) === want;
+    if (data.length > 0x8002 && data[0x8000] === 0xaa && data[0x8001] === 0x50 && data[bl] === 0xe9) {
+        if (!chipOk(bl)) throw new Error(`built for another chip, not the ${M.chipName(S.catalog, chip)}`);
+        if (data.length > flash) throw new Error(`${(data.length / 1048576).toFixed(1)} MB, more than the board's `
+            + `${flash / 1048576} MB flash`);
+        return { name, data, kind: 'merged', ...(appDesc(data, 0x20000) || appDesc(data, 0x10000) || {}) };
+    }
+    if (data[0] !== 0xe9) throw new Error('not an ESP32 firmware image');
+    if (!chipOk(0)) throw new Error(`built for another chip, not the ${M.chipName(S.catalog, chip)}`);
+    if (0x20000 + data.length > flash) throw new Error('too big for the board\'s flash');
+    return { name, data, kind: 'app', ...(appDesc(data, 0) || {}) };
+}
+
+function localSummary(l) {
+    const what = l.kind === 'merged' ? 'a whole-flash image, written from 0x0' : 'an app image';
+    const proj = l.project ? `${l.project}${l.version ? ' ' + l.version : ''}, ` : '';
+    return `${l.name}: ${proj}${what}, ${(l.data.length / 1048576).toFixed(2)} MB.`;
+}
+
+// The boot loader an app from this computer is paired with: the suggested
+// program's, for this chip.
+function localBootloader() {
+    const c = candidate();
+    for (const id of [c.default, ...c.programs]) {
+        const b = id && M.buildFor(programById(id), S.facts);
+        if (b && b.bootloader) return b.bootloader;
+    }
+    return null;
 }
 
 // --- Step 5's backup, when asked for ------------------------------------------
@@ -574,6 +700,7 @@ async function backup() {
 // install: it is the device's identity and its Wi-Fi.
 function regions() {
     const chip = S.catalog.chips[S.facts.chip];
+    if (S.localPicked && S.local) return localRegions(chip);
     const p = programById(S.program);
     const build = M.buildFor(p, S.facts);
     const table = S.catalog.tables[S.plan.table];
@@ -592,8 +719,36 @@ function regions() {
     ];
 }
 
+// A file from this computer: a merged image whole from 0x0, or an app with
+// the suggested program's boot loader and this page's partition table.
+function localRegions(chip) {
+    const l = S.local;
+    const mb = (l.data.length / 1048576).toFixed(2);
+    if (l.kind === 'merged') {
+        return [{ name: l.name, at: '0x0', what: `${mb} MB, the whole flash: replaces everything, settings too`,
+                  data: l.data, bytes: l.data.length }];
+    }
+    const boot = localBootloader();
+    const keep = S.action === 'update';
+    return [
+        { name: 'Boot loader', at: chip.bootloader, what: `bitBang's, set for ${M.flashMb(S.facts)} MB flash`,
+          file: boot, bytes: boot ? boot.size : 21000 },
+        { name: 'Partition table', at: '0x8000', what: S.plan.table, file: S.catalog.tables[S.plan.table].bin,
+          bytes: 3072 },
+        keep
+            ? { name: 'Settings (nvs)', at: '0x9000', what: 'kept: the link and Wi-Fi stay', keep: true, bytes: 0 }
+            : { name: 'Settings (nvs)', at: '0x9000', what: 'erased: a new link', fill: 0x15000, bytes: 4096 },
+        { name: 'otadata', at: '0x1e000', what: 'blanked, so the new program starts', fill: 0x2000, bytes: 4096 },
+        { name: l.name, at: '0x20000', what: `${mb} MB` + (l.project ? `, ${l.project}` : ''),
+          data: l.data, bytes: l.data.length },
+    ];
+}
+
+// What's being installed, in words: the program's name, or the file's.
+const installName = () => (S.localPicked && S.local ? S.local.name : programById(S.program).name);
+
 // A real install needs a real board and every file published.
-const canWrite = (rs) => !S.simulated && rs.every((r) => r.keep || r.fill || r.file);
+const canWrite = (rs) => !S.simulated && rs.every((r) => r.keep || r.fill || r.file || r.data);
 
 async function sha256(buf) {
     const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
@@ -611,6 +766,8 @@ async function fetchParts(rs, onStatus) {
         let data;
         if (r.fill) {
             data = new Uint8Array(r.fill).fill(0xff);
+        } else if (r.data) {
+            data = r.data;                      // from this computer, checked by readLocal
         } else {
             onStatus(`Downloading ${r.name.toLowerCase()}...`);
             const res = await fetch(r.file.url);
@@ -628,13 +785,18 @@ async function fetchParts(rs, onStatus) {
 }
 
 function install() {
-    const p = programById(S.program);
     const rs = regions();
+    if (rs.some((r) => !r.keep && !r.fill && !r.file && !r.data)) {
+        show('install', backLink(), h('h1', 'Can\'t install that file on this board'),
+            h('p', 'An app image needs a boot loader to go with it, and there is no published one for this '
+                + 'chip yet. A merged image (idf.py merge-bin) has its own.'));
+        return;
+    }
     const bytes = rs.reduce((s, r) => s + r.bytes, 0);
     const secs = estimateSeconds(bytes, S.facts);
     const slow = S.facts.usb && S.facts.usb.kind === 'uart-bridge';
     show('install', backLink(),
-        h('h1', `${S.action === 'update' ? 'Update to' : 'Install'} ${p.name}`),
+        h('h1', `${S.action === 'update' ? 'Update to' : 'Install'} ${installName()}`),
         h('p', `About ${duration(secs)}. Keep the board plugged in until it's done.`),
         slow && h('p.small.muted', 'This board\'s USB adapter is a slow one, so this takes a while.'),
         h('table.regions',
@@ -717,7 +879,7 @@ async function installing(secs) {
         return;
     }
     S.busy = false;
-    log(`-- install done${real ? '' : ' (simulated)'}: ${S.program}`);
+    log(`-- install done${real ? '' : ' (simulated)'}: ${S.localPicked && S.local ? S.local.name : S.program}`);
     // Update or fresh install, the board says what comes next: whether it
     // needs a network is its to know, not the page's to assume.
     go(wifiStart);
@@ -731,8 +893,10 @@ function newDevice() {
     if (!S.simulated) return new SerialDevice(S.port, { onLog: log });
     const p = programById(S.program);
     const build = M.buildFor(p, S.facts);
+    const local = S.localPicked && S.local;
     return new SimDevice({
-        chip: S.facts.chip, project: p.id, version: build.version || 'dev',
+        chip: S.facts.chip, project: local ? (local.project || 'local') : p.id,
+        version: local ? (local.version || 'dev') : build.version || 'dev',
         wifi: $('dev-wifi').value, server: $('dev-server').value, onLog: log,
         hasNetwork: S.action === 'update',
     });
@@ -765,8 +929,12 @@ async function wifiStart() {
             log(`-- setup: ${hello.project} ${hello.version}, ${hello.state}`);
             if (hello.state === 'provisioning' || (hello.state === 'registered' && hello.url)
                 || Date.now() > until) break;
+            // A fresh install erased its Wi-Fi, so only an update can be
+            // joining a network it knows; the firmware says "connecting"
+            // from boot, before it has looked.
             show('wifi', h('h1', 'Starting the board'),
-                h('p.muted', 'It is connecting to the Wi-Fi it already knows...'));
+                h('p.muted', S.action === 'update' ? 'It is connecting to the Wi-Fi it already knows...'
+                    : 'Waiting for it to start its new program...'));
             await new Promise((r) => setTimeout(r, 2000));
         }
     } catch (e) {
@@ -786,12 +954,23 @@ async function wifiStart() {
 // The board's port wouldn't open, or the program on it didn't answer.
 function noSetup(e) {
     const portTrouble = !(e instanceof ProvisionError);
+    if (!portTrouble && S.localPicked && S.local) {
+        // Not every program does bitBang's setup over USB, and one from this
+        // computer needn't: the install itself worked.
+        show('wifi', h('h1', `Installed ${S.local.name}`),
+            h('p', 'It\'s on the board and running. It doesn\'t do bitBang\'s setup over USB, so its Wi-Fi '
+                + 'and anything else it needs are up to it.'),
+            h('div.actions',
+                h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Check again'),
+                h('button', { type: 'button', onclick: restart }, 'Set up another board')));
+        return;
+    }
     show('wifi', h('h1', portTrouble ? 'Couldn\'t open the board\'s port' : 'The board didn\'t answer'),
         portTrouble
             ? h('p', 'Something else may have it open: a serial monitor, or another tab. Close it and try again.')
             : h('p', 'Its program doesn\'t seem to support setup over USB. Programs installed from this page do.'),
-        !portTrouble && h('p.small.muted', 'A program without a published image installs in simulation, '
-            + 'and the board keeps what it had before.'),
+        !portTrouble && !$('dev').hidden && h('p.small.muted', 'A program without a published image installs '
+            + 'in simulation, and the board keeps what it had before.'),
         h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Try again')),
         h('p.small.muted', String(e.message || e)));
 }
@@ -925,26 +1104,55 @@ async function provisioning(net, password) {
 
 // --- Step 10: the link ----------------------------------------------------------
 
+// Two overlapping pages: the usual copy icon. Drawn inline, so it takes the
+// button's color in either theme.
+const COPY_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" '
+    + 'aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>'
+    + '<path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
+
+function copyButton(text) {
+    const said = h('span.copied', { role: 'status' });
+    const btn = h('button.copy', { type: 'button', title: 'Copy the link', 'aria-label': 'Copy the link',
+        html: COPY_ICON,
+        onclick: async () => {
+            try {
+                await navigator.clipboard.writeText(text);
+                said.textContent = 'Copied';
+            } catch {
+                said.textContent = 'Couldn\'t copy: select the link instead';
+            }
+            setTimeout(() => { said.textContent = ''; }, 2500);
+        } });
+    return [btn, said];
+}
+
 function done(url) {
-    const p = programById(S.program);
+    const local = S.localPicked && S.local;
+    const p = local ? null : programById(S.program);
     const qr = qrcode(0, 'M');
     qr.addData(url);
     qr.make();
     show('done',
-        h('h1', S.action === 'update' ? `Updated: ${p.name} is online` : 'Your board is online'),
+        h('h1', S.action === 'update' ? `Updated: ${local ? local.name : p.name} is online` : 'Your board is online'),
         h('div.done-grid',
             h('div.qr', { html: qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }) }),
             h('div',
                 h('p', h('b', 'Scan this with your phone.')),
                 h('p', 'Or ', h('a', { href: url, target: '_blank', rel: 'noopener' }, 'open it here'), ':'),
-                h('p.url', url),
-                h('div.note', 'Anyone with this link can use the board. Share it like a key.'),
-                h('h2', 'Try first'),
-                h('p', p.first))),
+                h('div.urlrow', h('p.url', url), copyButton(url)),
+                // The device sends its owner link over USB (device-access.md,
+                // *One link at a time*); the share link is on the board's page.
+                h('div.note', 'This is your owner link. It can change anything, firmware '
+                    + 'included, so keep it to yourself. To let someone else use the board, '
+                    + 'copy the shareable link from its settings, on the Device tab.'),
+                p && p.first && [h('h2', 'Try first'), h('p', p.first)])),
         h('h2', 'What next'),
-        h('ul',
-            h('li', 'The examples, and what else the board can run.'),
-            h('li', 'The SDK, to make your own.')),
+        h('ul.next',
+            h('li', h('button.link', { type: 'button', onclick: () => rereadTo('existing') }, 'Try another example'),
+              ': put something else on this board.'),
+            h('li', extLink(QUICKSTART, 'Make your own bitBang program'),
+              ': add bitBang to your own ESP-IDF project.'),
+            h('li', extLink(REPO, 'Learn more'), ': bitbang-esp32 on GitHub.')),
         h('div.actions', h('button', { type: 'button', onclick: restart }, 'Set up another board')));
 }
 
@@ -987,10 +1195,6 @@ for (const screen of [reading, backup, installing, wifiStart, provisioning]) TRA
 
 $('savelog').onclick = () => download(`bitbang-install-log-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`,
     new Blob([$('log').textContent], { type: 'text/plain' }));
-
-$('banner').hidden = false;
-$('banner').textContent = 'Preview. A program with a published image installs for real; '
-    + 'one without is installed in simulation, and the board keeps what it had.';
 
 try {
     S.catalog = await (await fetch(CATALOG_URL)).json();

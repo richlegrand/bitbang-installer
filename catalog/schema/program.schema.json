@@ -5,11 +5,15 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name", "blurb", "status", "rank", "needs", "projects",
-               "builds", "first", "replaced_by"],
+               "builds", "replaced_by"],
   "properties": {
     "id": { "$ref": "board.schema.json#/$defs/id" },
     "name": { "type": "string", "minLength": 1 },
     "blurb": { "type": "string", "minLength": 1 },
+    "source": {
+      "description": "Where its source is, shown beside the blurb when choosing a program.",
+      "type": "string", "pattern": "^https://"
+    },
     "status": { "enum": ["active", "retired"] },
     "rank": { "type": "integer", "minimum": 0 },
     "needs": {
@@ -32,7 +36,10 @@
       "propertyNames": { "$ref": "board.schema.json#/$defs/chip" },
       "additionalProperties": { "$ref": "#/$defs/build" }
     },
-    "first": { "type": "string", "minLength": 1 },
+    "first": {
+      "description": "What to try first, on the last screen. Optional.",
+      "type": "string", "minLength": 1
+    },
     "replaced_by": { "oneOf": [{ "type": "null" },
                                { "$ref": "board.schema.json#/$defs/id" }] }
   },
