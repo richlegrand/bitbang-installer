@@ -196,7 +196,7 @@ function boardsInPlan() {
 // --- Step 0 and 1: browser, and choosing the port --------------------------
 
 const REPO = 'https://github.com/richlegrand/bitbang-esp32';
-const QUICKSTART = `${REPO}#add-bitbang-to-your-project`;
+const QUICKSTART = `${REPO}#quick-start`;
 const extLink = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 
 // The browser, by name, for the page that says this one can't do it. A guess
