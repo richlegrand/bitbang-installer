@@ -229,11 +229,12 @@ function whichBoards() {
         .map((b) => b.name).sort();
     return h('section.boards',
         h('h2', 'Which boards work?'),
-        h('p', 'Just about any board with an ', chips.join(' or an '), ', and PSRAM. These boards have '
-            + 'been tested:'),
+        h('p', 'These have been tested:'),
         h('ul', boards.map((n) => h('li', n))),
-        h('p.small.muted', 'Support for more processors is coming. If you would like your processor or '
-            + 'board supported, please ',
+        h('p', 'But just about any board with an ', chips.join(' or an '), ' and PSRAM should run the '
+            + 'bitBang examples. Give yours a try!'),
+        h('p.small.muted', 'Support for more processors is coming. If your board works (or doesn\'t), or '
+            + 'you would like your processor supported, please ',
           extLink('https://github.com/richlegrand/bitbang-esp32/issues', 'submit an issue'), '.'));
 }
 
