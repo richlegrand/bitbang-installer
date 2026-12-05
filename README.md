@@ -1,5 +1,7 @@
 # bitbang-installer
 
+![License](https://img.shields.io/github/license/richlegrand/bitbang-installer)
+
 The bitBang web installer: a page on bitba.ng that takes an ESP32 board from a
 drawer to its bitBang link, over Web Serial, with nothing installed on the
 computer.
