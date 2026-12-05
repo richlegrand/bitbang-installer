@@ -425,6 +425,14 @@ function blocked(block) {
                            `It runs on: ${chips}.`],
         flash_small: [`This board has only ${block.mb} MB of flash`,
                       'BitBang needs at least 4 MB.'],
+        no_psram: ['This board has no PSRAM',
+                   'BitBang needs PSRAM, the extra memory many ESP32 boards carry beside the chip. '
+                   + 'Look for a board or module marked with an R (N8R8, WROVER, and the like).'],
+        no_build: [`None of our ${block.chip} programs fits this board yet`,
+                   block.psram_mode === 'quad'
+                       ? 'Its PSRAM is the quad kind (an N8R2 or N4R2 module, say), and our images are '
+                         + 'built for octal PSRAM.'
+                       : 'The chip revision or memory doesn\'t match what our images are built for.'],
         chip_unknown: ['Couldn\'t tell what chip this is',
                        'The board answered, but didn\'t say what it is. Try again, or try another cable.'],
     }[block.code] || ['Can\'t install on this board', block.code];
@@ -441,21 +449,47 @@ function photo(board) {
 
 // One screen, however many boards match: a card for each, and a generic one
 // for a board that isn't here. Picking a card is the answer; no Yes/No after.
+// Or a firmware file of your own, which needs nothing but the chip and the
+// flash size, both known by now: it goes on as the generic board (an image
+// you built already knows its board), and skips the program step.
 function chooseBoard() {
     const boards = boardsInPlan();
     const named = boards.filter((b) => !b.generic);
     const generic = boards.find((b) => b.generic);
-    const pick = (b) => { S.board = b; S.answers = {}; go(b.questions.length ? questions : afterBoard, 0); };
-    const genericName = `Generic ${M.chipName(S.catalog, S.facts.chip)} with PSRAM`;
+    const pick = (b) => {
+        S.board = b; S.answers = {}; S.local = null; S.localPicked = false;
+        go(b.questions.length ? questions : afterBoard, 0);
+    };
+    const problem = h('p.small', { role: 'alert' });
+    const file = h('input', { type: 'file', accept: '.bin,application/octet-stream', hidden: true,
+        onchange: async (e) => {
+            const f = e.target.files[0];
+            e.target.value = '';
+            if (!f) return;
+            try {
+                S.local = readLocal(f.name, new Uint8Array(await f.arrayBuffer()));
+            } catch (err) {
+                S.local = null;
+                problem.textContent = `${f.name}: ${err.message}`;
+                return;
+            }
+            log(`-- local file: ${f.name}, ${S.local.kind}, ${S.local.data.length} bytes`);
+            S.localPicked = true;
+            S.board = generic;
+            S.answers = {};
+            go(afterBoard);
+        } });
     show('board', h('p.lead', `Found: ${summary(S.facts)}.`),
         h('h1', 'Select your board'),
-        named.length > 0 && h('p', 'If yours isn\'t here, pick the generic one: it runs everything that '
-            + 'needs nothing particular to the board.'),
+        named.length > 0 && h('p', 'If yours isn\'t listed, pick the generic one.'),
         h('div.cards',
             named.map((b) => h('button.card', { type: 'button', onclick: () => pick(b) },
                 photo(b), h('div.label', b.name))),
             h('button.card.generic', { type: 'button', onclick: () => pick(generic) },
-                h('div.photo', genericName), h('div.label', 'Any other board'))));
+                h('div.photo', generic.name), h('div.label', 'Any other board'))),
+        h('div.actions', h('button', { type: 'button', onclick: () => file.click() },
+            'Upload firmware from file')),
+        file, problem);
 }
 
 // A board's own questions, one at a time. A no can only take capabilities away.
@@ -478,7 +512,14 @@ function afterBoard() {
     S.plan = M.plan(S.catalog, S.facts, S.answers);
     const ex = S.facts.existing;
     if (ex && (ex.kind === 'bitbang' || ex.kind === 'other')) existing();
-    else { S.action = 'fresh'; program(); }
+    else { S.action = 'fresh'; S.backup = false; (S.localPicked && S.local ? install : program)(); }
+}
+
+// Step 5's Continue: a program to choose, or, for a file from this computer,
+// straight on to installing it.
+function afterExisting() {
+    if (!(S.localPicked && S.local)) go(program);
+    else go(S.backup ? backup : install);
 }
 
 // --- Step 5: what's on it now -----------------------------------------------
@@ -508,7 +549,7 @@ function existing() {
                 choice('update', 'Update', 'Keeps its link, its Wi-Fi and its settings.', !canUpdate)),
             !canUpdate && h('p.small.muted', p ? 'Its flash layout is older than this installer\'s, so it '
                 + 'needs a fresh install.' : 'This installer doesn\'t update that example; a fresh install replaces it.'),
-            h('div.actions', h('button.primary', { type: 'button', onclick: () => go(program) }, 'Continue')));
+            h('div.actions', h('button.primary', { type: 'button', onclick: afterExisting }, 'Continue')));
         return;
     }
 
@@ -522,7 +563,7 @@ function existing() {
             h('span.name', 'Save a backup first'),
             h('span.desc', `Reads the whole ${mb || '?'} MB flash and saves it as a file you can write back `
                 + `later. About ${duration(secs)}.`)),
-        h('div.actions', h('button.primary', { type: 'button', onclick: () => go(program) }, 'Continue')));
+        h('div.actions', h('button.primary', { type: 'button', onclick: afterExisting }, 'Continue')));
 }
 
 function duration(secs) {
@@ -550,46 +591,18 @@ function program() {
         const p = programById(id);
         const installedNow = S.plan.installed && S.plan.installed.successor === id;
         return h('label.choice',
-            h('input', { type: 'radio', name: 'program', value: id, checked: !S.localPicked && S.program === id,
-                         onchange: () => { S.program = id; S.localPicked = false; problem.textContent = ''; } }),
+            h('input', { type: 'radio', name: 'program', value: id, checked: S.program === id,
+                         onchange: () => { S.program = id; } }),
             h('span.name', p.name,
               id === c.default && h('span.tag', 'Suggested'),
               installedNow && h('span.tag', 'Installed now')),
             h('span.desc', p.blurb, p.source && [' ', extLink(p.source, 'Source')]));
     });
-    const problem = h('p.small', { role: 'alert' });
-    const fileInfo = h('span.desc', S.local ? localSummary(S.local)
-        : 'A .bin you built: an app (build/<project>.bin), a merged image, or a backup saved here.');
-    const file = h('input', { type: 'file', accept: '.bin,application/octet-stream',
-        onchange: async (e) => {
-            const f = e.target.files[0];
-            if (!f) return;
-            S.localPicked = true;
-            localRadio.checked = true;
-            try {
-                S.local = readLocal(f.name, new Uint8Array(await f.arrayBuffer()));
-                fileInfo.textContent = localSummary(S.local);
-                problem.textContent = '';
-                log(`-- local file: ${f.name}, ${S.local.kind}, ${S.local.data.length} bytes`);
-            } catch (err) {
-                S.local = null;
-                fileInfo.textContent = '';
-                problem.textContent = `${f.name}: ${err.message}`;
-            }
-        } });
-    const localRadio = h('input', { type: 'radio', name: 'program', value: '', checked: S.localPicked,
-        onchange: () => { S.localPicked = true; } });
-    const go_ = () => {
-        if (S.localPicked && !S.local) { problem.textContent = 'Choose a .bin file first.'; return; }
-        go(S.backup ? backup : install);
-    };
     show('program', backLink(),
         h('h1', S.action === 'update' ? 'Update to' : 'What should it run?'),
         h('p.muted', S.board.name),
-        h('div.choices', list,
-            h('label.choice', localRadio, h('span.name', 'A file from this computer'), fileInfo, file)),
-        problem,
-        h('div.actions', h('button.primary', { type: 'button', onclick: go_ },
+        h('div.choices', list),
+        h('div.actions', h('button.primary', { type: 'button', onclick: () => go(S.backup ? backup : install) },
             S.action === 'update' ? 'Update' : 'Install')));
 }
 
@@ -804,6 +817,7 @@ function install() {
     const slow = S.facts.usb && S.facts.usb.kind === 'uart-bridge';
     show('install', backLink(),
         h('h1', `${S.action === 'update' ? 'Update to' : 'Install'} ${installName()}`),
+        S.localPicked && S.local && h('p.muted', localSummary(S.local)),
         h('p', `About ${duration(secs)}. Keep the board plugged in until it's done.`),
         slow && h('p.small.muted', 'This board\'s USB adapter is a slow one, so this takes a while.'),
         h('table.regions',
@@ -898,9 +912,9 @@ async function installing(secs) {
 // for a simulated board. Same methods either way (provision.js, sim.js).
 function newDevice() {
     if (!S.simulated) return new SerialDevice(S.port, { onLog: log });
-    const p = programById(S.program);
-    const build = M.buildFor(p, S.facts);
     const local = S.localPicked && S.local;
+    const p = local ? null : programById(S.program);
+    const build = p && M.buildFor(p, S.facts);
     return new SimDevice({
         chip: S.facts.chip, project: local ? (local.project || 'local') : p.id,
         version: local ? (local.version || 'dev') : build.version || 'dev',

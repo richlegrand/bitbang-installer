@@ -28,6 +28,15 @@ export function blocker(catalog, facts) {
     if (mb !== null && table(catalog, facts) === null) {
         return { code: 'flash_small', mb };
     }
+
+    // Every program needs PSRAM, and every board that gets this far must be
+    // offered one: a board that can run nothing is refused here, with the
+    // reason, rather than picked and then shown an empty list.
+    const p = facts.psram;
+    if (p && p.known && p.mb === 0) return { code: 'no_psram' };
+    if (facts.chip && !catalog.programs.some((pr) => pr.status === 'active' && buildFor(pr, facts))) {
+        return { code: 'no_build', chip: chipName(catalog, facts.chip), psram_mode: (p && p.mode) || null };
+    }
     return null;
 }
 
@@ -103,14 +112,16 @@ export function candidates(catalog, facts) {
     return [...named, generic(catalog, facts.chip)];
 }
 
-// The generic board's card ("Generic ESP32-S3 with PSRAM"): no pins, no profile, nothing but what
-// detection itself saw.
+// The generic board, for a board the catalog doesn't list: no pins and no
+// profile. It has PSRAM, as its name says -- bitBang needs it, and a board
+// known to have none never gets this far (blocker) -- so it's offered every
+// program that needs nothing board-specific.
 export function generic(catalog, chip) {
     return {
         id: `generic-${chip}`,
-        name: `Other ${chipName(catalog, chip)} board`,
+        name: `Generic ${chipName(catalog, chip)} with PSRAM`,
         generic: true, status: 'active', tested: null, photo: null,
-        match: { chip }, has: [], profile: {}, questions: [],
+        match: { chip }, has: ['psram'], profile: {}, questions: [],
         recommended: null, buy: {},
     };
 }

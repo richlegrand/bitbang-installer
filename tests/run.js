@@ -102,11 +102,34 @@ for (const b of catalog.boards.filter((x) => x.status === 'active')) {
     });
 }
 
+// The generic board too, for every chip with a build: whatever isn't listed
+// still gets something to run, so no pick ever leads to an empty list.
+for (const chip of M.supportedChips(catalog)) {
+    test(`generic ${chip} is offered a program`, () => {
+        const facts = { chip, flash: { mb: 4 }, psram: { mb: null, known: false, mode: null } };
+        const g = M.generic(catalog, chip);
+        if (!M.programs(catalog, g, facts).length) throw new Error('no program');
+    });
+}
+
 // --- The rules, one at a time, on records changed from a real one. ---
 
 const eye = json('fixtures/esp32s3-eye.json');
 const cam = json('fixtures/esp32-cam-ai-thinker-mb.json');
 const ids = (list) => list.map((x) => x.id);
+
+test('no PSRAM, known: refused, not offered an empty list', () => {
+    const f = clone(eye);
+    f.psram = { mb: 0, known: true, mode: null };
+    eq(M.blocker(catalog, f), { code: 'no_psram' });
+    eq(M.plan(catalog, f).candidates, []);
+});
+
+test('quad PSRAM on an S3: refused, since every S3 image is octal', () => {
+    const f = clone(eye);
+    f.psram.mode = 'quad';
+    eq(M.blocker(catalog, f), { code: 'no_build', chip: 'ESP32-S3', psram_mode: 'quad' });
+});
 
 test('secure boot or flash encryption: locked', () => {
     const f = clone(eye);
