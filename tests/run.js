@@ -189,12 +189,12 @@ test('null facts agree', () => {
 
 test('a question answered no removes what it says', () => {
     const xiao = catalog.boards.find((b) => b.id === 'xiao-esp32s3-sense');
-    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: false })), ['hello', 'waveforms']);
-    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: true })), ['camera', 'hello', 'waveforms']);
-    eq(ids(M.programs(catalog, xiao, eye, {})), ['camera', 'hello', 'waveforms']);
+    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: false })), ['waveforms', 'hello']);
+    eq(ids(M.programs(catalog, xiao, eye, { camera_attached: true })), ['camera', 'waveforms', 'hello']);
+    eq(ids(M.programs(catalog, xiao, eye, {})), ['camera', 'waveforms', 'hello']);
     const p = M.plan(catalog, eye, { camera_attached: false });
     eq(p.candidates.find((c) => c.board === 'xiao-esp32s3-sense'),
-       { board: 'xiao-esp32s3-sense', programs: ['hello', 'waveforms'], default: 'hello', preselect: 'hello' });
+       { board: 'xiao-esp32s3-sense', programs: ['waveforms', 'hello'], default: 'waveforms', preselect: 'waveforms' });
 });
 
 test('psram the facts know is absent overrides the board', () => {
@@ -204,7 +204,7 @@ test('psram the facts know is absent overrides the board', () => {
     eq(ids(M.programs(catalog, board, f)), []);       // every program needs psram
     // ... and unknown psram leaves the board's word standing (the ESP32-CAM).
     const ai = catalog.boards.find((b) => b.id === 'esp32-cam-ai-thinker');
-    eq(ids(M.programs(catalog, ai, cam)), ['camera', 'hello', 'waveforms']);
+    eq(ids(M.programs(catalog, ai, cam)), ['camera', 'waveforms', 'hello']);
 });
 
 test('a build for another psram mode is not offered', () => {
@@ -213,20 +213,20 @@ test('a build for another psram mode is not offered', () => {
     const board = catalog.boards.find((b) => b.id === 'esp32s3-cam');
     eq(ids(M.programs(catalog, board, f)), []);
     f.psram.mode = null;
-    eq(ids(M.programs(catalog, board, f)), ['camera', 'hello', 'waveforms']);
+    eq(ids(M.programs(catalog, board, f)), ['camera', 'waveforms', 'hello']);
 });
 
 test('min_revision', () => {
     const c = clone(catalog);
     c.programs.find((p) => p.id === 'camera').builds.esp32.min_revision = 'v3.0';
     const ai = c.boards.find((b) => b.id === 'esp32-cam-ai-thinker');
-    eq(ids(M.programs(c, ai, cam)), ['camera', 'hello', 'waveforms']);  // v3.0
+    eq(ids(M.programs(c, ai, cam)), ['camera', 'waveforms', 'hello']);  // v3.0
     const old = clone(cam);
     old.description = 'ESP32-D0WD-V3 (revision v1.0)';
-    eq(ids(M.programs(c, ai, old)), ['hello', 'waveforms']);  // they have no minimum
+    eq(ids(M.programs(c, ai, old)), ['waveforms', 'hello']);  // they have no minimum
     old.description = null;
     old.revision = null;                                  // unknown agrees
-    eq(ids(M.programs(c, ai, old)), ['camera', 'hello', 'waveforms']);
+    eq(ids(M.programs(c, ai, old)), ['camera', 'waveforms', 'hello']);
 });
 
 test('revision: description first, then v<major>.<minor>', () => {
@@ -242,7 +242,7 @@ test('rank orders; recommended wins when offered', () => {
     xiao.recommended = 'hello';
     eq(M.defaultProgram(xiao, M.programs(c, xiao, eye)).id, 'hello');
     xiao.recommended = 'camera';
-    eq(M.defaultProgram(xiao, M.programs(c, xiao, eye, { camera_attached: false })).id, 'hello');
+    eq(M.defaultProgram(xiao, M.programs(c, xiao, eye, { camera_attached: false })).id, 'waveforms');
 });
 
 test('retired programs are not offered; Update follows replaced_by to its end', () => {
@@ -256,7 +256,7 @@ test('retired programs are not offered; Update follows replaced_by to its end', 
     eq(M.installed(c, eye), { project: 'bitbang_camera', program: 'camera', successor: 'camera3' });
     const p = M.plan(c, eye);
     const eyeBoard = p.candidates.find((x) => x.board === 'esp32s3-eye');
-    eq(eyeBoard.programs, ['camera3', 'hello', 'waveforms']);
+    eq(eyeBoard.programs, ['camera3', 'waveforms', 'hello']);
     eq(eyeBoard.preselect, 'camera3');
 });
 

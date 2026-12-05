@@ -4,7 +4,7 @@
   "blurb": "The board's pins from your phone: set each to an input, an output or PWM, and watch them on a logic scope.",
   "source": "https://github.com/richlegrand/bitbang-esp32/tree/main/examples/waveforms",
   "status": "active",
-  "rank": 40,
+  "rank": 60,
   "needs": [
     "psram"
   ],
