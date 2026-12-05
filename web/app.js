@@ -436,40 +436,26 @@ function blocked(block) {
 
 function photo(board) {
     if (board.photo) return h('div.photo', h('img', { src: `boards/${board.photo}`, alt: board.name }));
-    return h('div.photo', board.generic ? 'Any board with this chip' : 'Photo to come');
+    return h('div.photo', 'Photo to come');
 }
 
+// One screen, however many boards match: a card for each, and a generic one
+// for a board that isn't here. Picking a card is the answer; no Yes/No after.
 function chooseBoard() {
     const boards = boardsInPlan();
     const named = boards.filter((b) => !b.generic);
     const generic = boards.find((b) => b.generic);
     const pick = (b) => { S.board = b; S.answers = {}; go(b.questions.length ? questions : afterBoard, 0); };
-    const intro = h('p.lead', `Found: ${summary(S.facts)}.`);
-
-    if (named.length === 0) {
-        S.board = generic;
-        show('board', intro,
-            h('h1', `This looks like an ${M.chipName(S.catalog, S.facts.chip)} board we don't know`),
-            h('p', 'It can still run programs that need nothing particular to the board.'),
-            h('div.actions', h('button.primary', { type: 'button', onclick: () => pick(generic) }, 'Continue')));
-        return;
-    }
-    if (named.length === 1) {
-        const b = named[0];
-        show('board', intro, h('h1', 'Is this your board?'),
-            h('div.cards', h('div.card', photo(b), h('div.label', b.name))),
-            h('div.actions',
-                h('button.primary', { type: 'button', onclick: () => pick(b) }, 'Yes, that\'s it'),
-                h('button', { type: 'button', onclick: () => pick(generic) }, 'That\'s not my board')));
-        return;
-    }
-    show('board', intro, h('h1', 'Which one is yours?'),
-        h('p', 'These boards all have this chip, flash and memory. Pick the one that looks like yours.'),
+    const genericName = `Generic ${M.chipName(S.catalog, S.facts.chip)} with PSRAM`;
+    show('board', h('p.lead', `Found: ${summary(S.facts)}.`),
+        h('h1', 'Select your board'),
+        named.length > 0 && h('p', 'If yours isn\'t here, pick the generic one: it runs everything that '
+            + 'needs nothing particular to the board.'),
         h('div.cards',
             named.map((b) => h('button.card', { type: 'button', onclick: () => pick(b) },
                 photo(b), h('div.label', b.name))),
-            h('button.card.none', { type: 'button', onclick: () => pick(generic) },
-                h('div.photo', '?'), h('div.label', 'None of these'))));
+            h('button.card.generic', { type: 'button', onclick: () => pick(generic) },
+                h('div.photo', genericName), h('div.label', 'Any other board'))));
 }
 
 // A board's own questions, one at a time. A no can only take capabilities away.

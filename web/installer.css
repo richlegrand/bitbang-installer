@@ -103,7 +103,7 @@ button.link { border: none; background: none; padding: 0; color: var(--accent); 
 }
 .card .photo img { width: 100%; height: 100%; object-fit: cover; }
 .card .label { padding: 10px 12px; font-weight: 600; }
-.card.none .photo { background: transparent; font-size: 32px; }
+.card.generic .photo { font-size: 18px; font-weight: 600; color: var(--text); padding: 16px; }
 
 .choices { display: grid; gap: 10px; margin: 14px 0; }
 .choice {

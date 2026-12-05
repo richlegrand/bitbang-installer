@@ -103,7 +103,7 @@ export function candidates(catalog, facts) {
     return [...named, generic(catalog, facts.chip)];
 }
 
-// The board for "None of these": no pins, no profile, nothing but what
+// The generic board's card ("Generic ESP32-S3 with PSRAM"): no pins, no profile, nothing but what
 // detection itself saw.
 export function generic(catalog, chip) {
     return {
