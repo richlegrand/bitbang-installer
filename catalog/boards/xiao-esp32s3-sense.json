@@ -3,7 +3,7 @@
   "name": "Seeed Studio XIAO ESP32S3 Sense",
   "status": "active",
   "tested": "2026-11-13",
-  "photo": null,
+  "photo": "xiao-esp32s3-sense.jpg",
   "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
   "has": ["camera", "mic", "led", "sdcard", "psram"],
   "profile": {

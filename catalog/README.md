@@ -11,7 +11,9 @@ One file per entry; `../tools/build_catalog.py` validates them against
 `schema/` and writes `web/catalog.json`, the one file the page loads. The
 page never reads this directory. `../check.sh` runs that and the tests.
 
-- `boards/<id>.json`, with its photo beside it as `<id>.jpg`
+- `boards/<id>.json`, with its photo in `../web/boards/` as `<id>.jpg`, since
+  the page serves it and a deploy ships `web/` alone. 4:3, as the board
+  cards show it.
 - `programs/<id>.json`
 - `chips.json` -- families: display name, bootloader offset
 - `tables.json` -- the partition tables the installer writes, as in

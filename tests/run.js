@@ -144,10 +144,11 @@ test('16 MB gets ota_8mb; aliased flash counts as half', () => {
     const f = clone(eye);
     f.flash.mb = 16;
     eq(M.table(catalog, f), 'ota_8mb');
-    eq(ids(M.candidates(catalog, f)), ['esp32s3-cam', 'generic-esp32s3']);
+    eq(ids(M.candidates(catalog, f)), ['esp32s3-cam', 'esp32s3-devkitc-1', 'generic-esp32s3']);
     f.flash.aliased = true;          // reports 16, is 8
     eq(M.flashMb(f), 8);
-    eq(ids(M.candidates(catalog, f)), ['esp32s3-cam', 'esp32s3-eye', 'xiao-esp32s3-sense', 'generic-esp32s3']);
+    eq(ids(M.candidates(catalog, f)), ['esp32s3-cam', 'esp32s3-devkitc-1', 'esp32s3-eye',
+                                       'xiao-esp32s3-sense', 'generic-esp32s3']);
     const g = clone(cam);
     g.flash.mb = 8;
     g.flash.aliased = true;          // reports 8, is 4
@@ -156,7 +157,8 @@ test('16 MB gets ota_8mb; aliased flash counts as half', () => {
 
 test('null facts agree', () => {
     const f = { chip: 'esp32s3', flash: { mb: null }, psram: { mb: null, known: false } };
-    eq(ids(M.candidates(catalog, f)), ['esp32s3-cam', 'esp32s3-eye', 'xiao-esp32s3-sense', 'generic-esp32s3']);
+    eq(ids(M.candidates(catalog, f)), ['esp32s3-cam', 'esp32s3-devkitc-1', 'esp32s3-eye',
+                                       'xiao-esp32s3-sense', 'generic-esp32s3']);
     eq(M.table(catalog, f), null);
     eq(M.blocker(catalog, f), null);
     eq(M.candidates(catalog, { chip: null }), []);

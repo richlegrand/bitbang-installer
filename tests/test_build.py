@@ -57,8 +57,8 @@ CASES = [
      edit("boards/xiao-esp32s3-sense.json",
           setp(["questions", 0, "if_no", "remove"], ["display"])),
      "which the board doesn't have"),
-    ("missing photo file", edit("boards/esp32s3-eye.json", setp(["photo"], "esp32s3-eye.jpg")),
-     "photo esp32s3-eye.jpg is missing"),
+    ("missing photo file", edit("boards/esp32s3-eye.json", setp(["photo"], "no-such-photo.jpg")),
+     "photo no-such-photo.jpg is missing"),
     ("recommended not a program", edit("boards/esp32s3-eye.json", setp(["recommended"], "nope")),
      "recommended nope is not a program"),
     ("build too big for the 4 MB slot",
@@ -144,7 +144,12 @@ def main():
             if r.returncode == 0 or want not in r.stdout or out.exists():
                 failed += 1
                 print(f"FAIL {name}: exit {r.returncode}, wanted {want!r} in:\n{r.stdout}")
-        r = run(ROOT / "catalog", tmp / "rel.json", "--release")
+        # Every board may have a photo, so take one away to see it refused.
+        d = tmp / "c"
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.copytree(ROOT / "catalog", d)
+        edit("boards/esp32s3-eye.json", setp(["photo"], None))(d)
+        r = run(d, tmp / "rel.json", "--release")
         if r.returncode == 0 or "no photo" not in r.stdout:
             failed += 1
             print(f"FAIL --release accepted a catalog with no photos:\n{r.stdout}")

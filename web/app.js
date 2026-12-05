@@ -435,7 +435,7 @@ function blocked(block) {
 // --- Step 4: which board ----------------------------------------------------
 
 function photo(board) {
-    if (board.photo) return h('div.photo', h('img', { src: `../catalog/boards/${board.photo}`, alt: board.name }));
+    if (board.photo) return h('div.photo', h('img', { src: `boards/${board.photo}`, alt: board.name }));
     return h('div.photo', board.generic ? 'Any board with this chip' : 'Photo to come');
 }
 

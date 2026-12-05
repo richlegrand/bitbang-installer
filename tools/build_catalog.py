@@ -63,6 +63,9 @@ def main():
                          "local, e.g. https://bitba.ng")
     args = ap.parse_args()
     catalog_dir, out = args.catalog, args.out
+    # Photos are served with the page, so they live beside it, not in catalog/:
+    # a deploy ships web/ alone.
+    photo_dir = Path(__file__).resolve().parent.parent / "web" / "boards"
 
     errors = []
     warnings = []
@@ -148,8 +151,8 @@ def main():
                 errors.append(f"{where}: question {q['id']} removes {sorted(stray)}, "
                               "which the board doesn't have")
         for photo in [b["photo"]] + [q["photo"] for q in b["questions"]]:
-            if photo is not None and not (catalog_dir / "boards" / photo).is_file():
-                errors.append(f"{where}: photo {photo} is missing")
+            if photo is not None and not (photo_dir / photo).is_file():
+                errors.append(f"{where}: photo {photo} is missing from web/boards/")
         if args.release:
             if b["photo"] is None:
                 errors.append(f"{where}: no photo (the board pick shows photos)")
