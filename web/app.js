@@ -229,8 +229,8 @@ function whichBoards() {
         .map((b) => b.name).sort();
     return h('section.boards',
         h('h2', 'Which boards work?'),
-        h('p', 'Just about any board with an ', chips.join(' or an '), ', and PSRAM. These have been '
-            + 'tested, and the installer sets up their camera, mic and LED for you:'),
+        h('p', 'Just about any board with an ', chips.join(' or an '), ', and PSRAM. These boards have '
+            + 'been tested:'),
         h('ul', boards.map((n) => h('li', n))),
         h('p.small.muted', 'Support for more processors is coming. If you would like your processor or '
             + 'board supported, please ',
@@ -263,12 +263,9 @@ function start() {
     }
     show('connect',
         h('h1', 'Put bitBang on your board'),
-        h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from your phone.*'),
+        h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from any browser.*'),
         h('ol',
-            h('li', 'Plug the board into this computer with a USB cable. Some cables only charge; '
-                + 'if nothing shows up, try another.'),
-            h('li', 'If a serial monitor (such as ', h('code', 'idf.py monitor'), ') has used the board, '
-                + 'close it, and unplug the board and plug it back in.'),
+            h('li', 'Plug the board into your computer via USB cable.'),
             h('li', 'Press ', h('b', 'Connect'), ' and pick the board in the list your browser shows.')),
         h('div.actions',
             h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect')),
