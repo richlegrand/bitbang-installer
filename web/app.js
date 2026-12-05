@@ -263,10 +263,10 @@ function start() {
     }
     show('connect',
         h('h1', 'Put bitBang on your board'),
-        h('p.lead', 'Plug it in, choose what it should run, and get a link you can open from any browser.*'),
+        h('p.lead', 'Plug it in, upload the firmware, get a link you can open in any browser.*'),
         h('ol',
             h('li', 'Plug the board into your computer via USB cable.'),
-            h('li', 'Press ', h('b', 'Connect'), ' and pick the board in the list your browser shows.')),
+            h('li', 'Press ', h('b', 'Connect'), '.')),
         h('div.actions',
             h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect')),
         devHint(),
