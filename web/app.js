@@ -249,6 +249,13 @@ function footnote() {
         + 'to this utility is ', extLink('https://github.com/richlegrand/bitbang-installer', 'here'), '.');
 }
 
+// Where to go from here, at the very bottom of the first screen.
+function learnMore() {
+    return h('p.small',
+        'Learn more about ', extLink('https://github.com/richlegrand/bitbang', 'bitBang'),
+        ', or about ', extLink(REPO, 'bitBang on the ESP32'), '.');
+}
+
 function start() {
     if (!('serial' in navigator)) {
         show('connect',
@@ -259,7 +266,8 @@ function start() {
                 + 'ChromeOS computer. Or build it yourself: ', extLink(QUICKSTART, 'the bitbang-esp32 quick start'),
               '.'),
             devHint(),
-            whichBoards());
+            whichBoards(),
+            learnMore());
         return;
     }
     show('connect',
@@ -272,7 +280,8 @@ function start() {
             h('button.primary', { type: 'button', onclick: () => choosePort(false) }, 'Connect')),
         devHint(),
         whichBoards(),
-        footnote());
+        footnote(),
+        learnMore());
 }
 
 function devHint() {
