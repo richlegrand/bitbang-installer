@@ -13,31 +13,31 @@
   ],
   "builds": {
     "esp32s3": {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bootloader": {
-        "url": "/firmware/hello/0.1.0/esp32s3/bootloader.bin",
-        "sha256": "5a6f786ee64955c8c687b6a2698b4f3db4dda517b8a573f548ba600b28f7b386",
+        "url": "/firmware/hello/0.1.1/esp32s3/bootloader.bin",
+        "sha256": "20ea3231d250eb0617aac89a8eae677dab06e2e7bf3b3d3cf077942fc64f4047",
         "size": 20976
       },
       "app": {
-        "url": "/firmware/hello/0.1.0/esp32s3/app.bin",
-        "sha256": "11075a49e053508a24a94112105f2ffc1437fc8fb4f8c85e6fe968969ffe0259",
-        "size": 1681120
+        "url": "/firmware/hello/0.1.1/esp32s3/app.bin",
+        "sha256": "6d413b8b02ed0ccac8f383cf9b938e9763b7d151959eee1ebabb627098bde919",
+        "size": 1695344
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "esp32": {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bootloader": {
-        "url": "/firmware/hello/0.1.0/esp32/bootloader.bin",
-        "sha256": "f38e6aff6c9ecf3efecac6f5e10cf586b365ccc3109c43e38da75dcf6b5ed548",
+        "url": "/firmware/hello/0.1.1/esp32/bootloader.bin",
+        "sha256": "51ee9046dfc151e763ffcbaf9f29335b113c37cc1f9ba7a609d47b85b0582640",
         "size": 26064
       },
       "app": {
-        "url": "/firmware/hello/0.1.0/esp32/app.bin",
-        "sha256": "100d549c74f07fa79a5c4c561bba449aae24351bcb3ae45e26b10ca58aa90a7a",
-        "size": 1722032
+        "url": "/firmware/hello/0.1.1/esp32/app.bin",
+        "sha256": "1535fd62759e0ea90df04b1c6f3dea4fc59e1440fed3c9c3ef9985003f668415",
+        "size": 1736384
       },
       "min_flash_mb": 4,
       "psram_mode": "quad"

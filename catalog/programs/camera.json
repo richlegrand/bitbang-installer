@@ -15,31 +15,31 @@
   ],
   "builds": {
     "esp32s3": {
-      "version": "0.1.3",
+      "version": "0.1.4",
       "bootloader": {
-        "url": "/firmware/camera/0.1.3/esp32s3/bootloader.bin",
-        "sha256": "3b608c690e75f3f64771f65bdc52320578d376bb9f70ad1272d66b94d1a2ed71",
+        "url": "/firmware/camera/0.1.4/esp32s3/bootloader.bin",
+        "sha256": "5340d99bb63d512c51df8b1b558712a6c29997e00612a7410f262f46c91b9cc8",
         "size": 21072
       },
       "app": {
-        "url": "/firmware/camera/0.1.3/esp32s3/app.bin",
-        "sha256": "dc455ebfc794a8f51b9aeb663e5ee90ea34bd1c46033715d61b78dd500b6ffa8",
-        "size": 1854800
+        "url": "/firmware/camera/0.1.4/esp32s3/app.bin",
+        "sha256": "8057c89ac4111a52cc7135358b937f3c9f357c5ea5041d3a4f8206e7324b62f3",
+        "size": 1862112
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "esp32": {
-      "version": "0.1.3",
+      "version": "0.1.4",
       "bootloader": {
-        "url": "/firmware/camera/0.1.3/esp32/bootloader.bin",
-        "sha256": "1a7e88ef7acb6b2fbe6b211a25ad70fe622e68c7992fbd9c81a543bdd392efd3",
+        "url": "/firmware/camera/0.1.4/esp32/bootloader.bin",
+        "sha256": "a15301ffc2a52d9dcf0428f2d8b4b03c8c9436afaa29d0def887284f4ee804db",
         "size": 26160
       },
       "app": {
-        "url": "/firmware/camera/0.1.3/esp32/app.bin",
-        "sha256": "7ac11264eb9f3e7bf104e76962b344f0cb8c922153502a84e7442c8f94c8435a",
-        "size": 1871504
+        "url": "/firmware/camera/0.1.4/esp32/app.bin",
+        "sha256": "7d57aa61b76f9d940165e9eb32b0df3e9742831476d700902cd173dcbe5d974c",
+        "size": 1878464
       },
       "min_flash_mb": 4,
       "psram_mode": "quad"
