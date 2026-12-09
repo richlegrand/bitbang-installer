@@ -8,7 +8,20 @@ The bitBang web installer: a page on bitba.ng that takes an ESP32 board from a
 drawer to its bitBang link, over Web Serial, with nothing installed on the
 computer.
 
-How it decides what to offer a board is in `catalog/README.md`.
+## Using it
+
+Open [bitba.ng/setup](https://bitba.ng/setup/) in desktop Chrome or Edge (Web
+Serial isn't in Firefox, Safari or mobile browsers), plug the board in over USB,
+and press **Connect**. The page reads the board, offers what fits it, writes the
+firmware, gives it your Wi-Fi, and hands you its link.
+
+The catalog knows the AI-Thinker ESP32-CAM, the ESP32-S3-CAM, the
+ESP32-S3-DevKitC-1, the ESP32-S3-EYE and the XIAO ESP32S3 Sense, with three
+programs: live video (camera), Hello and Waveforms. Other ESP32 and ESP32-S3
+boards with PSRAM are offered a generic board for their chip.
+[catalog/README.md](catalog/README.md) has how a board is matched.
+
+The rest of this README is for working on the installer.
 
 ## Layout
 
@@ -62,6 +75,10 @@ Needs Python 3 with `jsonschema`, and `gjs` or Node for `tests/run.js`.
        tools/release_image.sh camera camera 0.1.0 esp32s3 \
            ~/bitbang/bitbang-installer/firmware
 
+   The arguments are `<example> <program> <version> <target> <out> [ref]
+   [board]`: the example's folder, then the catalog's id for it. The ESP32
+   image also names a board overlay, such as `esp32cam`.
+
    It builds from a clean checkout (no `sdkconfig.defaults.local`, so no
    developer's Wi-Fi), and writes the bootloader, the app, the partition
    tables and a manifest of their sizes and hashes.
@@ -72,3 +89,14 @@ Needs Python 3 with `jsonschema`, and `gjs` or Node for `tests/run.js`.
 4. Deploy the server (bitbang-server `deploy/upload_test`): it ships `web/` as
    `/setup/` from a checkout of this repository beside it, after its checks
    (`--release` for production), so bitbang-server never holds this code.
+
+## License
+
+MIT. The third-party code in `web/vendor/` keeps its own license: esptool-js
+(Apache-2.0) and qrcode-generator (MIT).
+
+## Contributing
+
+Questions go in
+[Discussions](https://github.com/richlegrand/bitbang/discussions). Issues and
+pull requests are welcome.
