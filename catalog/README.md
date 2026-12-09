@@ -29,7 +29,7 @@ page never reads this directory. `../check.sh` runs that and the tests.
   "name": "Seeed Studio XIAO ESP32S3 Sense",
   "status": "active",
   "tested": "2026-11-13",
-  "photo": null,
+  "photo": "xiao-esp32s3-sense.jpg",
   "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
   "has": ["camera", "mic", "led", "sdcard", "psram"],
   "profile": { "camera.board": "xiao-s3", "led.pin": 21, "led.active_low": true },
@@ -69,10 +69,14 @@ page never reads this directory. `../check.sh` runs that and the tests.
   "needs": ["camera", "psram"],
   "projects": ["bitbang_camera", "camera"],
   "builds": {
-    "esp32s3": { "version": "0.1.3", "bootloader": { "url": "...", "sha256": "...", "size": 21072 },
-                 "app": { "url": "...", "sha256": "...", "size": 1854800 },
-                 "min_flash_mb": 4, "psram_mode": "octal" }
+    "esp32s3": { "version": "0.1.4", "bootloader": { "url": "...", "sha256": "...", "size": 21072 },
+                 "app": { "url": "...", "sha256": "...", "size": 1862112 },
+                 "min_flash_mb": 4, "psram_mode": "octal" },
+    "esp32":   { "version": "0.1.4", "bootloader": { "url": "...", "sha256": "...", "size": 26160 },
+                 "app": { "url": "...", "sha256": "...", "size": 1878464 },
+                 "min_flash_mb": 4, "psram_mode": "quad" }
   },
+  "first": "Your camera's picture should appear within a few seconds.",
   "replaced_by": null
 }
 ```
@@ -130,7 +134,8 @@ deliberately too small to grow into a rule language. The details:
   is offered it.
 - **Refusals** come first, in this order: locked (secure boot or flash
   encryption), flash that doesn't answer, a family no program has a build
-  for, flash too small for any table.
+  for, flash too small for any table, no PSRAM (the eFuses say there is
+  none), and no active program with a build that fits (a quad-PSRAM S3, say).
 
 ## Questions
 
@@ -149,7 +154,7 @@ Anything more conditional than that is a change to the flow, made in code.
 - **An unpublished build** has `version`, `url` and `sha256` null, which the
   build reports as warnings; `--release` makes them errors, and downloads
   and checks each one that is set.
-- **No photos yet.** `--release` requires one per board.
+- **Photos:** `--release` requires one per board.
 - **Profile values:** `camera.board` is the camera firmware's
   (bitbang-esp32 `examples/camera/main/board.c`): one of `s3-eye`,
   `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the
