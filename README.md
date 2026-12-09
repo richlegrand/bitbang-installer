@@ -4,28 +4,22 @@
 
 This is part of the [bitBang](https://github.com/richlegrand/bitbang) project.
 
-The bitBang web installer: a page on bitba.ng that takes an ESP32 board from a
-drawer to its bitBang link, over Web Serial, with nothing installed on the
-computer.
+This code installs ESP32 firmware over Web Serial with nothing installed on the computer. A
+bitBang server serves it at `/setup/`.
 
 ## Using it
 
-Open [bitba.ng/setup](https://bitba.ng/setup/) in desktop Chrome or Edge (Web
-Serial isn't in Firefox, Safari or mobile browsers), plug the board in over USB,
-and press **Connect**. The page reads the board, offers what fits it, writes the
-firmware, gives it your Wi-Fi, and hands you its link.
+Open the installer (`https://<server>/setup/`; the public one is
+[bitba.ng/setup](https://bitba.ng/setup/)) in desktop Chrome or Edge, 
+plug the board into a USB port,
+and press **Connect**. The page reads the board, and guides the user through
+selecting a program, programming, setting up Wi-Fi credentials, and handing them 
+a public URL to their device.
 
-The catalog knows the AI-Thinker ESP32-CAM, the ESP32-S3-CAM, the
-ESP32-S3-DevKitC-1, the ESP32-S3-EYE and the XIAO ESP32S3 Sense, with three
-programs: live video (camera), Hello and Waveforms. Other ESP32 and ESP32-S3
-boards with PSRAM are offered a generic board for their chip.
-[catalog/README.md](catalog/README.md) has how a board is matched.
-
-The rest of this README is for working on the installer.
 
 ## Layout
 
-- `web/` -- the page, exactly as deployed (bitba.ng serves it at `/setup/`):
+- `web/` -- the page, exactly as a server serves it at `/setup/`:
   - `app.js`, the flow; `match.js`, matching (facts record and catalog in,
     what the page offers out; no DOM, no I/O, shared with the tests);
     `device.js`, reading, backing up and writing the board; `provision.js`,
@@ -53,42 +47,44 @@ The rest of this README is for working on the installer.
   `test_build.py`, which breaks the catalog one way at a time and expects the
   build to refuse it.
 
-## Running
+## How to run 
 
-    ./check.sh            # builds web/catalog.json, which the page loads
-    ./serve.sh            # http://localhost:8765/web/, and /firmware/
-
-localhost is a secure context, which Web Serial needs.
-
-## Checking
-
-    ./check.sh            # validate, build web/catalog.json, run the tests
+    ./check.sh            # validate catalog/, build web/catalog.json, run the tests
     ./check.sh --release  # also require photos, published builds, and every
                           # file present with its size and hash
+    ./serve.sh            # http://localhost:8765/web/, and /firmware/
 
-Needs Python 3 with `jsonschema`, and `gjs` or Node for `tests/run.js`.
+Run `./check.sh` before `./serve.sh`: the page loads the `web/catalog.json` it
+builds. localhost is a secure context, which Web Serial needs. It needs Python 3
+with `jsonschema`, and `gjs` or Node for `tests/run.js`.
 
 ## Publishing an image
 
-1. In bitbang-esp32, from a committed tree:
+1. **Build it,** in bitbang-esp32, after committing your changes:
 
-       tools/release_image.sh camera camera 0.1.0 esp32s3 \
-           ~/bitbang/bitbang-installer/firmware
+       tools/release_image.sh <example> <program> <version> <target> <out> [ref] [board]
 
-   The arguments are `<example> <program> <version> <target> <out> [ref]
-   [board]`: the example's folder, then the catalog's id for it. The ESP32
-   image also names a board overlay, such as `esp32cam`.
+   `<example>` is the folder under `examples/`, `<program>` the catalog's id
+   for it, `<target>` `esp32s3` or `esp32`, and `<out>` this repository's
+   `firmware/`. The ESP32 image also names a board overlay, such as
+   `esp32cam`. For example, version 0.1.0 of the camera for the S3:
 
-   It builds from a clean checkout (no `sdkconfig.defaults.local`, so no
-   developer's Wi-Fi), and writes the bootloader, the app, the partition
-   tables and a manifest of their sizes and hashes.
-2. Here: `tools/add_build.py firmware/camera/0.1.0/esp32s3/manifest.json`,
+       tools/release_image.sh camera camera 0.1.0 esp32s3 path/to/bitbang-installer/firmware
+
+   It then creates a clean copy of the commit and builds the firmware (no `sdkconfig.defaults.local`, so no
+   developer's Wi-Fi), writes the bootloader, the app, the partition
+   tables, and a manifest of their sizes and hashes.
+2. **Record it,** here:
+   `tools/add_build.py firmware/<program>/<version>/<target>/manifest.json`,
    then `./check.sh`, and commit the catalog.
-3. `tools/upload_firmware.sh test` (then `production`): the images to the
-   server's `/firmware/`, never replacing one already there.
-4. Deploy the server (bitbang-server `deploy/upload_test`): it ships `web/` as
-   `/setup/` from a checkout of this repository beside it, after its checks
-   (`--release` for production), so bitbang-server never holds this code.
+3. **Upload the images** to the server's `/firmware/` (its `FIRMWARE_DIR`):
+   `tools/upload_firmware.sh <env>`, where `<env>` names a deploy config in a
+   bitbang-server checkout beside this one (`deploy/<env>.deploy`). An image
+   already there is never replaced.
+4. **Deploy the page:** the server serves `web/` at `/setup/` from its
+   `SETUP_DIR`. bitbang-server's deploy scripts copy it from a checkout of this
+   repository beside them, after `./check.sh` (`--release` for production), so
+   the server's repository never holds this code.
 
 ## License
 
