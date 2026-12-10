@@ -95,10 +95,11 @@ CASES = [
                 for a, b in (("hello", "camera"), ("camera", "hello"))],
      "chain loops"),
     ("overlapping partitions",
-     edit("tables.json", setp(["ota_4mb", "partitions", 3, "offset"], "0x200000")),
+     edit("tables.json", setp(["ota_4mb", "partitions", 3, "offset"], "0x100000")),
      "overlaps"),
+    # The last partition, whichever it is, so the layout can change under it.
     ("table past its flash",
-     edit("tables.json", setp(["ota_4mb", "partitions", 3, "size"], "0x200000")),
+     edit("tables.json", setp(["ota_4mb", "partitions", -1, "size"], "0x100000")),
      "end past 4 MB"),
     ("usb ID twice",
      edit("usb.json", lambda doc: doc.append(dict(doc[2]))),

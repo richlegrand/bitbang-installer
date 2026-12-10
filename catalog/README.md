@@ -160,10 +160,11 @@ Anything more conditional than that is a change to the flow, made in code.
   `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the
   ESP32 one. A board there is its camera pins and its microphone together,
   so the S3-CAM is a board of its own (the S3-EYE's camera pins, no
-  microphone). `led.pin`, `led.active_low` and `led.open_drain` are
-  bitBang's own, on every device (bitbang-esp32
-  `components/bitbang/src/bb_led.c`): the LED switch on the settings page's
-  Device tab drives that pin, either way round. `led.open_drain` is for an
+  microphone). `led.pin`, `led.active_low` and `led.open_drain` are the
+  hello program's (bitbang-esp32 `examples/hello/main/led.c`): the LED switch
+  on its settings page's Hello tab drives that pin, either way round. Other
+  programs keep them, unused, so a board moved to hello later already has
+  them. `led.open_drain` is for an
   LED a pin driven high could burn: the S3-EYE's, on GPIO 3, lights when the
   pin is let go and must never be driven high (Espressif's S3-EYE guide), so
   its profile is open drain and not active low.

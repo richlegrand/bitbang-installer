@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <!--
-    The BitBang web installer (bitbang-docs web-installer.md). Detection is
-    real; the write (step 7) and the device's side of Wi-Fi setup (8-10) are
-    simulated until there are published builds and firmware that speaks the
-    provisioning protocol. Serve the repository with ../serve.sh and open
-    /web/; run ../check.sh first, since this loads ./catalog.json.
+    The bitBang web installer (bitbang-docs web-installer.md). To run it
+    locally, run ../check.sh, which builds the ./catalog.json this page loads,
+    then ../serve.sh, and open /web/. With ?dev, or on localhost, a Developer
+    panel can simulate a board instead.
 -->
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/__bitbang__/favicon.ico" sizes="48x48">
+<link rel="icon" href="/__bitbang__/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/__bitbang__/apple-touch-icon.png">
 <title>Install bitBang</title>
 <link rel="stylesheet" href="installer.css">
 </head>

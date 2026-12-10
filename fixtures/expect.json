@@ -2,7 +2,7 @@
   "esp32s3-eye.json": {
     "block": null,
     "table": "ota_8mb",
-    "installed_table": "ota_8mb",
+    "installed_table": null,
     "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
     "candidates": [
       { "board": "esp32s3-cam", "programs": ["camera", "waveforms", "hello"], "default": "camera", "preselect": "camera" },
@@ -15,7 +15,7 @@
   "xiao-esp32s3-sense.json": {
     "block": null,
     "table": "ota_8mb",
-    "installed_table": "ota_8mb",
+    "installed_table": null,
     "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
     "candidates": [
       { "board": "esp32s3-cam", "programs": ["camera", "waveforms", "hello"], "default": "camera", "preselect": "camera" },
@@ -28,7 +28,7 @@
   "esp32s3-cam.json": {
     "block": null,
     "table": "ota_8mb",
-    "installed_table": "ota_8mb",
+    "installed_table": null,
     "installed": { "project": "bitbang_camera", "program": "camera", "successor": "camera" },
     "candidates": [
       { "board": "esp32s3-cam", "programs": ["camera", "waveforms", "hello"], "default": "camera", "preselect": "camera" },
