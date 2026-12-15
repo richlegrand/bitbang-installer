@@ -40,14 +40,28 @@ export class SerialDevice {
     }
 
     // Opens the port at the console's rate, with both control lines released:
-    // held, either one resets the chip or keeps it in its boot ROM. RTS first:
-    // the port opens with both set, Chrome applies one line at a time, and
-    // RTS on with DTR off is the reset (seen Nov 25 on the S3-EYE: releasing
-    // DTR first rebooted it on every open).
+    // held, either one resets the chip or keeps it in its boot ROM. The port
+    // opens with both set, and Chrome applies one line at a time, so which
+    // to release first depends on how the board turns them into EN and IO0:
+    //
+    // - Espressif's own USB (vendor 0x303a, the S3s): RTS first. Releasing
+    //   DTR first rebooted the S3-EYE on every open (Nov 25).
+    // - A USB-serial chip (CH340, CP210x, FTDI), with the usual two-transistor
+    //   circuit: RTS on and DTR off holds EN low, DTR on and RTS off holds
+    //   IO0 low. Opening the port can pulse EN, and releasing RTS first then
+    //   leaves IO0 low as the chip comes out of reset: it boots into the ROM
+    //   and waits for a download (Dec 14, an ESP32 on a CH340, after an
+    //   install). DTR first: any reset that happens boots the firmware.
     async open() {
         await this.port.open({ baudRate: 115200 });
-        await this.port.setSignals({ requestToSend: false });
-        await this.port.setSignals({ dataTerminalReady: false });
+        const nativeUsb = this.port.getInfo().usbVendorId === 0x303a;
+        if (nativeUsb) {
+            await this.port.setSignals({ requestToSend: false });
+            await this.port.setSignals({ dataTerminalReady: false });
+        } else {
+            await this.port.setSignals({ dataTerminalReady: false });
+            await this.port.setSignals({ requestToSend: false });
+        }
         this.reading = this.readLoop();
     }
 
