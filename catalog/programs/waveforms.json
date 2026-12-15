@@ -14,6 +14,7 @@
   ],
   "builds": {
     "esp32s3": {
+      "chip": "esp32s3",
       "version": "0.1.6",
       "bootloader": {
         "url": "/firmware/waveforms/0.1.6/esp32s3/bootloader.bin",
@@ -29,6 +30,7 @@
       "psram_mode": "octal"
     },
     "esp32": {
+      "chip": "esp32",
       "version": "0.1.6",
       "bootloader": {
         "url": "/firmware/waveforms/0.1.6/esp32/bootloader.bin",

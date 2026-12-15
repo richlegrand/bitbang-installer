@@ -62,20 +62,23 @@ with `jsonschema`, and `gjs` or Node for `tests/run.js`.
 
 1. **Build it,** in bitbang-esp32, after committing your changes:
 
-       tools/release_image.sh <example> <program> <version> <target> <out> [ref] [board]
+       tools/release_image.sh <example> <program> <version> <build> <out> [ref] [overlays]
 
    `<example>` is the folder under `examples/`, `<program>` the catalog's id
-   for it, `<target>` `esp32s3` or `esp32`, and `<out>` this repository's
-   `firmware/`. The ESP32 image also names a board overlay, such as
-   `esp32cam`. For example, version 0.1.0 of the camera for the S3:
+   for it, and `<out>` this repository's `firmware/`. `<build>` is what the
+   image is for and its key in the catalog: a board id for an example built
+   per board (the camera), or `esp32s3` or `esp32` for one built per chip.
+   For example, version 0.1.0 of the camera for the S3-EYE, and of hello for
+   any S3:
 
-       tools/release_image.sh camera camera 0.1.0 esp32s3 path/to/bitbang-installer/firmware
+       tools/release_image.sh camera camera 0.1.0 esp32s3-eye path/to/bitbang-installer/firmware
+       tools/release_image.sh hello hello 0.1.0 esp32s3 path/to/bitbang-installer/firmware
 
    It then creates a clean copy of the commit and builds the firmware (no `sdkconfig.defaults.local`, so no
    developer's Wi-Fi), writes the bootloader, the app, the partition
    tables, and a manifest of their sizes and hashes.
 2. **Record it,** here:
-   `tools/add_build.py firmware/<program>/<version>/<target>/manifest.json`,
+   `tools/add_build.py firmware/<program>/<version>/<build>/manifest.json`,
    then `./check.sh`, and commit the catalog.
 3. **Upload the images** to the server's `/firmware/` (its `FIRMWARE_DIR`):
    `tools/upload_firmware.sh <env>`, where `<env>` names a deploy config in a

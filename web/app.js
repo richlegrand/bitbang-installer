@@ -221,7 +221,7 @@ function browserName() {
 function whichBoards() {
     const cat = S.catalog;
     const built = new Set(cat.programs.filter((p) => p.status === 'active')
-        .flatMap((p) => Object.keys(p.builds)));
+        .flatMap((p) => Object.values(p.builds).map((b) => b.chip)));
     // Newest family first: the S3 is the one to buy.
     const chips = Object.keys(cat.chips).filter((c) => built.has(c)).reverse()
         .map((c) => cat.chips[c].name);
@@ -667,7 +667,7 @@ function localSummary(l) {
 function localBootloader() {
     const c = candidate();
     for (const id of [c.default, ...c.programs]) {
-        const b = id && M.buildFor(programById(id), S.facts);
+        const b = id && M.buildFor(programById(id), S.board, S.facts);
         if (b && b.bootloader) return b.bootloader;
     }
     return null;
@@ -731,7 +731,7 @@ function regions() {
     const chip = S.catalog.chips[S.facts.chip];
     if (S.localPicked && S.local) return localRegions(chip);
     const p = programById(S.program);
-    const build = M.buildFor(p, S.facts);
+    const build = M.buildFor(p, S.board, S.facts);
     const table = S.catalog.tables[S.plan.table];
     const app = build.app ? build.app.size : 1700000;
     const keep = S.action === 'update';
@@ -923,7 +923,7 @@ function newDevice() {
     if (!S.simulated) return new SerialDevice(S.port, { onLog: log });
     const local = S.localPicked && S.local;
     const p = local ? null : programById(S.program);
-    const build = p && M.buildFor(p, S.facts);
+    const build = p && M.buildFor(p, S.board, S.facts);
     return new SimDevice({
         chip: S.facts.chip, project: local ? (local.project || 'local') : p.id,
         version: local ? (local.version || 'dev') : build.version || 'dev',

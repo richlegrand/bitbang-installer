@@ -109,6 +109,9 @@ def main():
     board_ids = {b["id"] for _, b in boards}
     if program_ids & board_ids:
         errors.append(f"ids used by both a board and a program: {sorted(program_ids & board_ids)}")
+    # A build's key is a board or a chip, so the two can't share a name.
+    if board_ids & set(chips):
+        errors.append(f"ids used by both a board and a chip: {sorted(board_ids & set(chips))}")
 
     # USB: no ID twice.
     seen = set()
@@ -171,10 +174,22 @@ def main():
                 errors.append(f"{where}: replaced_by {p['replaced_by']} is not a program")
             if p["status"] != "retired":
                 errors.append(f"{where}: replaced_by set on a program that isn't retired")
-        for chip, build in p["builds"].items():
-            at = f"{where}: builds.{chip}"
-            if chip not in chips:
-                errors.append(f"{at}: {chip} is not in chips.json")
+        board_chip = {b["id"]: b["match"]["chip"] for _, b in boards}
+        for key, build in p["builds"].items():
+            at = f"{where}: builds.{key}"
+            if build["chip"] not in chips:
+                errors.append(f"{at}: chip {build['chip']} is not in chips.json")
+            # A key is a board, whose chip the build must be for, or a chip,
+            # which the build must be.
+            if key in board_chip:
+                if build["chip"] != board_chip[key]:
+                    errors.append(f"{at}: built for {build['chip']}, but {key} "
+                                  f"is an {board_chip[key]}")
+            elif key in chips:
+                if build["chip"] != key:
+                    errors.append(f"{at}: chip {build['chip']} under the key {key}")
+            else:
+                errors.append(f"{at}: {key} is neither a board nor a chip")
             fits = [tid for tid, t in tables.items() if t["flash_mb"] >= build["min_flash_mb"]]
             if not fits:
                 errors.append(f"{at}: no table for min_flash_mb {build['min_flash_mb']}")

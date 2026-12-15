@@ -34,7 +34,8 @@ export function blocker(catalog, facts) {
     // reason, rather than picked and then shown an empty list.
     const p = facts.psram;
     if (p && p.known && p.mb === 0) return { code: 'no_psram' };
-    if (facts.chip && !catalog.programs.some((pr) => pr.status === 'active' && buildFor(pr, facts))) {
+    if (facts.chip && !catalog.programs.some((pr) => pr.status === 'active'
+            && Object.values(pr.builds).some((b) => fits(b, facts)))) {
         return { code: 'no_build', chip: chipName(catalog, facts.chip), psram_mode: (p && p.mode) || null };
     }
     return null;
@@ -42,7 +43,7 @@ export function blocker(catalog, facts) {
 
 // Chip families any program has a build for, in catalog order.
 export function supportedChips(catalog) {
-    const has = new Set(catalog.programs.flatMap((p) => Object.keys(p.builds)));
+    const has = new Set(catalog.programs.flatMap((p) => Object.values(p.builds).map((b) => b.chip)));
     return Object.keys(catalog.chips).filter((c) => has.has(c));
 }
 
@@ -142,22 +143,30 @@ export function capabilities(board, facts, answers = {}) {
     return has;
 }
 
-// Whether a program's build can go on this board: there is one for the chip,
-// the flash is big enough, and the chip revision and PSRAM mode are ones it
-// was built for. Unknown facts agree.
-export function buildFor(program, facts) {
-    const b = program.builds[facts.chip];
-    if (!b) return null;
+// A program's build for a board: the one made for that board if there is
+// one, else the one for its chip -- an image for one board never goes on
+// another, and an image for a chip goes on any board of it. Then only if it
+// fits (below). Null when there is none, or it doesn't fit.
+export function buildFor(program, board, facts) {
+    const b = program.builds[board.id] || program.builds[facts.chip];
+    return b && fits(b, facts) ? b : null;
+}
+
+// Whether a build can go on the chip in hand: it's that chip, the flash is
+// big enough, and the chip revision and PSRAM mode are ones it was built for.
+// Unknown facts agree.
+export function fits(b, facts) {
+    if (facts.chip && b.chip !== facts.chip) return false;
     const mb = flashMb(facts);
-    if (mb !== null && mb < b.min_flash_mb) return null;
+    if (mb !== null && mb < b.min_flash_mb) return false;
     if (b.min_revision) {
         const have = revision(facts);
         const [maj, min] = b.min_revision.slice(1).split('.').map(Number);
-        if (have && (have[0] < maj || (have[0] === maj && have[1] < min))) return null;
+        if (have && (have[0] < maj || (have[0] === maj && have[1] < min))) return false;
     }
     const mode = facts.psram && facts.psram.mode;
-    if (b.psram_mode && mode && mode !== b.psram_mode) return null;
-    return b;
+    if (b.psram_mode && mode && mode !== b.psram_mode) return false;
+    return true;
 }
 
 // The programs offered for a board, highest rank first, ties by id.
@@ -166,7 +175,7 @@ export function programs(catalog, board, facts, answers = {}) {
     return catalog.programs
         .filter((p) => p.status === 'active'
             && p.needs.every((n) => has.has(n))
-            && buildFor(p, facts))
+            && buildFor(p, board, facts))
         .sort((a, b) => b.rank - a.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 

@@ -17,7 +17,7 @@
     "status": { "enum": ["active", "retired"] },
     "rank": { "type": "integer", "minimum": 0 },
     "needs": {
-      "description": "Matched against the board's has. A program never names boards.",
+      "description": "Matched against the board's has.",
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "board.schema.json#/$defs/capability" }
@@ -30,10 +30,11 @@
       "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
     },
     "builds": {
-      "description": "One image per chip family, not per board.",
+      "description": "Keyed by a board id, for an image made for that board alone, or by a chip, for one that runs on any board of it. A board's own build wins over its chip's.",
       "type": "object",
       "minProperties": 1,
-      "propertyNames": { "$ref": "board.schema.json#/$defs/chip" },
+      "propertyNames": { "anyOf": [{ "$ref": "board.schema.json#/$defs/chip" },
+                                   { "$ref": "board.schema.json#/$defs/id" }] },
       "additionalProperties": { "$ref": "#/$defs/build" }
     },
     "first": {
@@ -56,11 +57,14 @@
       }
     },
     "build": {
-      "description": "One release image for a chip family: its bootloader and its app. Null while unpublished.",
+      "description": "One release image, for a board or a chip: its bootloader and its app. Null while unpublished.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "bootloader", "app", "min_flash_mb"],
+      "required": ["chip", "version", "bootloader", "app", "min_flash_mb"],
       "properties": {
+        "chip": {
+          "description": "The chip the image is built for: the key, for a chip's build; the board's chip, for a board's.",
+          "$ref": "board.schema.json#/$defs/chip" },
         "version": { "type": ["string", "null"], "minLength": 1 },
         "bootloader": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/file" }] },
         "app": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/file" }] },

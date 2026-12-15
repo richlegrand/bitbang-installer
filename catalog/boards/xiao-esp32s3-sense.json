@@ -7,7 +7,6 @@
   "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
   "has": ["camera", "mic", "led", "sdcard", "psram"],
   "profile": {
-    "camera.board": "xiao-s3",
     "led.pin": 21,
     "led.active_low": true
   },

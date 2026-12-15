@@ -218,7 +218,7 @@ test('a build for another psram mode is not offered', () => {
 
 test('min_revision', () => {
     const c = clone(catalog);
-    c.programs.find((p) => p.id === 'camera').builds.esp32.min_revision = 'v3.0';
+    c.programs.find((p) => p.id === 'camera').builds['esp32-cam-ai-thinker'].min_revision = 'v3.0';
     const ai = c.boards.find((b) => b.id === 'esp32-cam-ai-thinker');
     eq(ids(M.programs(c, ai, cam)), ['camera', 'waveforms', 'hello']);  // v3.0
     const old = clone(cam);
@@ -227,6 +227,54 @@ test('min_revision', () => {
     old.description = null;
     old.revision = null;                                  // unknown agrees
     eq(ids(M.programs(c, ai, old)), ['camera', 'waveforms', 'hello']);
+});
+
+// A catalog whose hello is built for the S3-EYE alone, and for the ESP32 as
+// a chip: per board on one family, per chip on the other.
+function perBoard() {
+    const c = clone(catalog);
+    const hello = c.programs.find((p) => p.id === 'hello');
+    hello.builds = { 'esp32s3-eye': { ...hello.builds.esp32s3, version: 'eye' },
+                     esp32: hello.builds.esp32 };
+    return c;
+}
+
+test("a board's own build goes on that board, and only that board", () => {
+    const c = perBoard();
+    const hello = c.programs.find((p) => p.id === 'hello');
+    const board = (id) => c.boards.find((b) => b.id === id);
+    eq(M.buildFor(hello, board('esp32s3-eye'), eye).version, 'eye');
+    eq(M.buildFor(hello, board('esp32s3-cam'), eye), null);
+    eq(M.buildFor(hello, M.generic(c, 'esp32s3'), eye), null);
+    eq(ids(M.programs(c, board('esp32s3-cam'), eye)), ['camera', 'waveforms']);
+    // The chip's build still serves every board of the other family.
+    eq(M.buildFor(hello, board('esp32-cam-ai-thinker'), cam), hello.builds.esp32);
+});
+
+test("a board's own build wins over its chip's", () => {
+    const c = perBoard();
+    const hello = c.programs.find((p) => p.id === 'hello');
+    hello.builds.esp32s3 = { ...hello.builds['esp32s3-eye'], version: 'chip' };
+    const board = (id) => c.boards.find((b) => b.id === id);
+    eq(M.buildFor(hello, board('esp32s3-eye'), eye).version, 'eye');
+    eq(M.buildFor(hello, board('esp32s3-cam'), eye).version, 'chip');
+});
+
+test("a build is never offered on another chip, whatever its key", () => {
+    const c = perBoard();
+    const hello = c.programs.find((p) => p.id === 'hello');
+    const f = clone(eye);
+    f.chip = 'esp32';
+    eq(M.buildFor(hello, c.boards.find((b) => b.id === 'esp32s3-eye'), f), null);
+});
+
+test("a chip with only boards' builds is still supported", () => {
+    const c = perBoard();
+    for (const p of c.programs) {
+        if (p.id !== 'hello') delete p.builds.esp32s3;
+    }
+    eq(M.supportedChips(c), ['esp32', 'esp32s3']);
+    eq(M.blocker(c, eye), null);
 });
 
 test('revision: description first, then v<major>.<minor>', () => {

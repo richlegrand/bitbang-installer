@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Record a release image in the catalog, from its manifest.
 
-    tools/add_build.py <firmware>/<program>/<version>/<target>/manifest.json
+    tools/add_build.py <firmware>/<program>/<version>/<build>/manifest.json
 
 The manifest is what bitbang-esp32's tools/release_image.sh writes beside the
-image. This sets catalog/programs/<program>.json's builds.<target> -- version,
-bootloader and app, each with its /firmware/ URL, size and SHA-256, and the
-PSRAM mode and lowest chip revision the image was built for -- and the
+image. This sets catalog/programs/<program>.json's builds.<build>, where
+<build> is a board id or a chip -- chip, version, bootloader and app, each
+with its /firmware/ URL, size and SHA-256, and the PSRAM mode and lowest chip
+revision the image was built for -- and the
 partition tables' bins in catalog/tables.json. It keeps what the manifest
 doesn't say (min_flash_mb), and refuses a manifest whose files aren't beside
 it with the sizes and hashes it records.
@@ -35,9 +36,9 @@ def main():
         sys.exit(__doc__.split("\n\n")[1])
     manifest_path = Path(sys.argv[1]).resolve()
     m = json.loads(manifest_path.read_text())
-    here = manifest_path.parent                          # <program>/<version>/<target>
+    here = manifest_path.parent                          # <program>/<version>/<build>
     firmware = here.parent.parent.parent                 # the /firmware/ root
-    url = f"/firmware/{m['program']}/{m['version']}/{m['target']}"
+    url = f"/firmware/{m['program']}/{m['version']}/{m['build']}"
 
     prog_path = CATALOG / "programs" / f"{m['program']}.json"
     if not prog_path.is_file():
@@ -46,8 +47,9 @@ def main():
     if m["project"] not in prog["projects"]:
         sys.exit(f"{m['program']}'s projects don't include {m['project']}, the image's project name")
 
-    old = prog["builds"].get(m["target"], {})
+    old = prog["builds"].get(m["build"], {})
     build = {
+        "chip": m["chip"],
         "version": m["version"],
         "bootloader": file_entry(here / "bootloader.bin", f"{url}/bootloader.bin", m["bootloader"]),
         "app": file_entry(here / "app.bin", f"{url}/app.bin", m["app"]),
@@ -57,7 +59,7 @@ def main():
         build["psram_mode"] = m["psram_mode"]
     if m.get("min_rev_full", 0):
         build["min_revision"] = f"v{m['min_rev_full'] // 100}.{m['min_rev_full'] % 100}"
-    prog["builds"][m["target"]] = build
+    prog["builds"][m["build"]] = build
     prog_path.write_text(json.dumps(prog, indent=2) + "\n")
 
     tables_path = CATALOG / "tables.json"
@@ -68,7 +70,7 @@ def main():
                                              f"/firmware/tables/{name}.bin", want)
     tables_path.write_text(json.dumps(tables, indent=2) + "\n")
 
-    print(f"{m['program']} {m['version']} for {m['target']}: "
+    print(f"{m['program']} {m['version']} for {m['build']}: "
           f"app {m['app']['size']} bytes, from {m['commit'][:7]}")
 
 

@@ -32,7 +32,7 @@ page never reads this directory. `../check.sh` runs that and the tests.
   "photo": "xiao-esp32s3-sense.jpg",
   "match": { "chip": "esp32s3", "flash_mb": 8, "psram_mb": 8 },
   "has": ["camera", "mic", "led", "sdcard", "psram"],
-  "profile": { "camera.board": "xiao-s3", "led.pin": 21, "led.active_low": true },
+  "profile": { "led.pin": 21, "led.active_low": true },
   "questions": [
     { "id": "camera_attached", "text": "Is the camera board clipped on?",
       "photo": null, "if_no": { "remove": ["camera"] } }
@@ -48,9 +48,11 @@ page never reads this directory. `../check.sh` runs that and the tests.
 - **`has`** is what the board can do, from a fixed list in the schema
   (`camera`, `mic`, `speaker`, `led`, `rgb-led`, `button`, ...). A new one is
   a schema change, reviewed like code.
-- **`profile`** is how the board is wired, as the settings the firmware keeps
-  it under; the installer writes them when it sets the board up. Programs
-  never read it, the device does, so one image serves every board of a chip.
+- **`profile`** is how the board is wired, for a program built for the whole
+  chip, as the settings the firmware keeps it under; the installer writes
+  them when it sets the board up. Settings, so they can be changed later: the
+  LED hello blinks. Wiring a program can't safely guess at boot, like the
+  camera's pins, is a per-board build instead (*Programs*).
 - **`tested`** is when one was last installed on a real board, or `null`.
 - **`status`** is `active`, or `discontinued`: still recognized and
   installable, so someone who has one gets the right programs, but no longer
@@ -67,25 +69,30 @@ page never reads this directory. `../check.sh` runs that and the tests.
   "status": "active",
   "rank": 100,
   "needs": ["camera", "psram"],
-  "projects": ["bitbang_camera", "camera"],
+  "projects": ["bitbang_camera", "camera", "camera-esp32s3-eye",
+               "camera-esp32-cam-ai-thinker", "..."],
   "builds": {
-    "esp32s3": { "version": "0.1.4", "bootloader": { "url": "...", "sha256": "...", "size": 21072 },
-                 "app": { "url": "...", "sha256": "...", "size": 1862112 },
-                 "min_flash_mb": 4, "psram_mode": "octal" },
-    "esp32":   { "version": "0.1.4", "bootloader": { "url": "...", "sha256": "...", "size": 26160 },
-                 "app": { "url": "...", "sha256": "...", "size": 1878464 },
-                 "min_flash_mb": 4, "psram_mode": "quad" }
+    "esp32s3-eye": { "chip": "esp32s3", "version": "0.1.7",
+                     "bootloader": { "url": "...", "sha256": "...", "size": 21072 },
+                     "app": { "url": "...", "sha256": "...", "size": 1862112 },
+                     "min_flash_mb": 4, "psram_mode": "octal" },
+    "esp32-cam-ai-thinker": { "chip": "esp32", "version": "0.1.7",
+                     "bootloader": { "url": "...", "sha256": "...", "size": 26160 },
+                     "app": { "url": "...", "sha256": "...", "size": 1878464 },
+                     "min_flash_mb": 4, "psram_mode": "quad" }
   },
   "first": "Your camera's picture should appear within a few seconds.",
   "replaced_by": null
 }
 ```
 
-- **`needs`** is matched against a board's `has`. A program never names
-  boards.
-- **`builds`** has one image per chip family, not per board: a board's
-  differences travel in its profile. Fewer images to build and test, and a
-  new board needs no new build.
+- **`needs`** is matched against a board's `has`.
+- **`builds`** are keyed by a board id or a chip. A chip's build runs on any
+  board of that chip, its differences in the board's profile: hello and
+  waveforms. A board's build is made for that board alone, and goes on no
+  other: the camera, whose pins, microphone and screen are fixed when it's
+  built. A board's own build wins over its chip's. Each build says which
+  `chip` it's for; a board's must be that board's chip.
 - **`min_revision` and `psram_mode`** on a build say what the image was built
   for. The S3 images are built for octal PSRAM, which a quad-PSRAM S3 (an
   N8R2, say) can't run; an ESP32 image built for revision 3 won't boot below
@@ -95,8 +102,9 @@ page never reads this directory. `../check.sh` runs that and the tests.
   The idea behind it: the most striking thing the board can do with nothing
   else attached.
 - **`projects`** are the app `project_name` values that mean the program is
-  already installed, so the page can offer an update. Old names stay in the
-  list (`bitbang_camera`) for boards already out there.
+  already installed, so the page can offer an update. A program built per
+  board has one per board (`camera-<board id>`). Old names stay in the list
+  (`bitbang_camera`) for boards already out there.
 - **`source`** is shown beside the blurb; **`first`**, if present, is what
   the last screen says to try first.
 - **`status`** is `active`, or `retired`: not offered for a fresh install.
@@ -155,12 +163,10 @@ Anything more conditional than that is a change to the flow, made in code.
   build reports as warnings; `--release` makes them errors, and downloads
   and checks each one that is set.
 - **Photos:** `--release` requires one per board.
-- **Profile values:** `camera.board` is the camera firmware's
-  (bitbang-esp32 `examples/camera/main/board.c`): one of `s3-eye`,
-  `s3-cam`, `xiao-s3` on the S3 image, `ai-thinker`, `wrover-kit` on the
-  ESP32 one. A board there is its camera pins and its microphone together,
-  so the S3-CAM is a board of its own (the S3-EYE's camera pins, no
-  microphone). `led.pin`, `led.active_low` and `led.open_drain` are the
+- **Board ids** are the firmware's too: the camera's builds are made with
+  `-D BITBANG_BOARD=<board id>` (bitbang-esp32 `examples/camera/boards/`),
+  so one name means one board everywhere.
+- **Profile values:** `led.pin`, `led.active_low` and `led.open_drain` are the
   hello program's (bitbang-esp32 `examples/hello/main/led.c`): the LED switch
   on its settings page's Hello tab drives that pin, either way round. Other
   programs keep them, unused, so a board moved to hello later already has
