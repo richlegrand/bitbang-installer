@@ -102,9 +102,9 @@ page never reads this directory. `../check.sh` runs that and the tests.
   The idea behind it: the most striking thing the board can do with nothing
   else attached.
 - **`projects`** are the app `project_name` values that mean the program is
-  already installed, so the page can offer an update. A program built per
-  board has one per board (`camera-<board id>`). Old names stay in the list
-  (`bitbang_camera`) for boards already out there.
+  already installed, so the page can offer an update. Old names stay in the
+  list (`bitbang_camera`, and `camera-<board id>` from when each board's
+  image had its own) for boards already out there.
 - **`source`** is shown beside the blurb; **`first`**, if present, is what
   the last screen says to try first.
 - **`status`** is `active`, or `retired`: not offered for a fresh install.
