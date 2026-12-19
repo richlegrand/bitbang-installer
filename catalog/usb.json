@@ -4,6 +4,7 @@
   { "vid": "10c4", "pid": "ea60", "kind": "uart-bridge",     "name": "CP210x" },
   { "vid": "1a86", "pid": "7523", "kind": "uart-bridge",     "name": "CH340" },
   { "vid": "1a86", "pid": "55d4", "kind": "uart-bridge",     "name": "CH9102" },
+  { "vid": "1a86", "pid": "55d3", "kind": "uart-bridge",     "name": "CH343" },
   { "vid": "0403", "pid": "6001", "kind": "uart-bridge",     "name": "FTDI" },
   { "vid": "0403", "pid": "6010", "kind": "uart-bridge",     "name": "FTDI" },
   { "vid": "0403", "pid": "6015", "kind": "uart-bridge",     "name": "FTDI" }

@@ -984,6 +984,27 @@ async function wifiStart() {
 // The board's port wouldn't open, or the program on it didn't answer.
 function noSetup(e) {
     const portTrouble = !(e instanceof ProvisionError);
+    if (!portTrouble && e.reason === 'no_psram') {
+        // The boot log said so: the program needs PSRAM and the board has none.
+        show('wifi', h('h1', 'This board has no PSRAM'),
+            h('p', 'The program installed, but it stops as it starts, because BitBang needs PSRAM, the extra '
+                + 'memory many ESP32 boards carry beside the chip. Look for a board or module marked with '
+                + 'an R (N8R8, WROVER, and the like).'),
+            h('div.actions', h('button', { type: 'button', onclick: restart }, 'Start over')));
+        return;
+    }
+    if (!portTrouble && e.reason === 'no_answer' && S.facts && S.facts.chip === 'esp32s3'
+        && S.facts.usb && S.facts.usb.kind === 'uart-bridge') {
+        // Our ESP32-S3 programs talk over the chip's own USB, and this port
+        // goes through a USB-serial chip: the install works, the setup can't.
+        show('wifi', h('h1', 'Plug into the board\'s other USB port'),
+            h('p', 'The program installed, but this port goes through a USB-serial chip, and on an ESP32-S3 '
+                + 'the program talks over the chip\'s own USB. If the board has a second USB port, often '
+                + 'labeled USB or OTG, plug into that one and try again.'),
+            h('div.actions', h('button.primary', { type: 'button', onclick: otherPort }, 'Choose the other port'),
+                h('button', { type: 'button', onclick: restart }, 'Start over')));
+        return;
+    }
     if (!portTrouble && S.localPicked && S.local) {
         // Not every program does bitBang's setup over USB, and one from this
         // computer needn't: the install itself worked.
@@ -1003,6 +1024,20 @@ function noSetup(e) {
             + 'in simulation, and the board keeps what it had before.'),
         h('div.actions', h('button.primary', { type: 'button', onclick: () => go(wifiStart) }, 'Try again')),
         h('p.small.muted', String(e.message || e)));
+}
+
+// The setup step again, on a port the user picks now: the same board,
+// plugged in by its other USB port. The install is already on it.
+async function otherPort() {
+    let port;
+    try {
+        port = await navigator.serial.requestPort({ filters: usbFilters(S.catalog) });
+    } catch {
+        return;      // the picker was closed
+    }
+    await closeDevice();
+    S.port = port;
+    go(wifiStart);
 }
 
 async function wifiScan() {

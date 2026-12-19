@@ -37,6 +37,7 @@ export class SerialDevice {
         this.onLog = onLog;
         this.waiters = [];        // { match, resolve, reject, timer }
         this.reading = null;
+        this.failure = null;      // a ProvisionError the boot log showed
     }
 
     // Opens the port at the console's rate, with both control lines released:
@@ -101,6 +102,13 @@ export class SerialDevice {
 
     line(text) {
         this.onLog(text);
+        // ESP-IDF's startup says this, then restarts, when the board has no
+        // PSRAM for an image that needs it: the firmware will never answer,
+        // so say why now rather than after the setup's timeouts.
+        if (/Failed to init external RAM/.test(text)) {
+            this.fail(new ProvisionError('device', 'no_psram'));
+            return;
+        }
         const at = text.indexOf('bb< ');
         if (at < 0) return;
         let ev;
@@ -113,8 +121,19 @@ export class SerialDevice {
         }
     }
 
+    // Fails every waiting call, and every later one, with `err`.
+    fail(err) {
+        if (this.failure) return;
+        this.failure = err;
+        for (const w of this.waiters.splice(0)) {
+            clearTimeout(w.timer);
+            w.reject(err);
+        }
+    }
+
     // The next event `match` accepts, or a ProvisionError after `ms`.
     next(match, ms, stage = 'device') {
+        if (this.failure) return Promise.reject(this.failure);
         return new Promise((resolve, reject) => {
             const w = { match, resolve, reject };
             w.timer = setTimeout(() => {
