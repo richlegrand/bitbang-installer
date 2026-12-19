@@ -999,10 +999,9 @@ function noSetup(e) {
         // goes through a USB-serial chip: the install works, the setup can't.
         show('wifi', h('h1', 'Plug into the board\'s other USB port'),
             h('p', 'The program installed, but this port goes through a USB-serial chip, and on an ESP32-S3 '
-                + 'the program talks over the chip\'s own USB. If the board has a second USB port, often '
-                + 'labeled USB or OTG, plug into that one and try again.'),
-            h('div.actions', h('button.primary', { type: 'button', onclick: otherPort }, 'Choose the other port'),
-                h('button', { type: 'button', onclick: restart }, 'Start over')));
+                + 'the program talks over the chip\'s own USB. Disconnect and connect the other port on your '
+                + 'ESP32 board.'),
+            h('div.actions', h('button.primary', { type: 'button', onclick: otherPort }, 'OK')));
         return;
     }
     if (!portTrouble && S.localPicked && S.local) {
