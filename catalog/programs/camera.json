@@ -20,64 +20,64 @@
   "builds": {
     "esp32s3-eye": {
       "chip": "esp32s3",
-      "version": "0.1.7",
+      "version": "0.2.0",
       "bootloader": {
-        "url": "/firmware/camera/0.1.7/esp32s3-eye/bootloader.bin",
-        "sha256": "6a65e6752a4c19b02eb06a060f3699e3aaa27dfd22a10b95691f7b44075fe22d",
+        "url": "/firmware/camera/0.2.0/esp32s3-eye/bootloader.bin",
+        "sha256": "d29df7c6f8085b89d7ae414c4d98bd2c6a0193223f81f0e21e131ffb75545f68",
         "size": 21072
       },
       "app": {
-        "url": "/firmware/camera/0.1.7/esp32s3-eye/app.bin",
-        "sha256": "d58bec06141d68d37b76d1d62dd273e1290dc93f03bc471574c838b01d72fda8",
-        "size": 1826368
+        "url": "/firmware/camera/0.2.0/esp32s3-eye/app.bin",
+        "sha256": "e8e06d6bc05b6a83bc93b9bd9762836a6638a08f8a1da5c3b98cc1475c69bf17",
+        "size": 1829568
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "xiao-esp32s3-sense": {
       "chip": "esp32s3",
-      "version": "0.1.7",
+      "version": "0.2.0",
       "bootloader": {
-        "url": "/firmware/camera/0.1.7/xiao-esp32s3-sense/bootloader.bin",
-        "sha256": "53ff6a5718903d05e2adf11541a63adbe1e0d85c26c31b5623e0f861be4f0154",
+        "url": "/firmware/camera/0.2.0/xiao-esp32s3-sense/bootloader.bin",
+        "sha256": "8c726d8c9825c0c217551688149623b86a7716bf19b22e4f621315e604e20bde",
         "size": 21072
       },
       "app": {
-        "url": "/firmware/camera/0.1.7/xiao-esp32s3-sense/app.bin",
-        "sha256": "a71f04039111274235293057a836b0258ecd7af81492af358810acf168ef3996",
-        "size": 1791696
+        "url": "/firmware/camera/0.2.0/xiao-esp32s3-sense/app.bin",
+        "sha256": "5bb554f1d4fa973eb59f781ed69fde36724e8a8f38c1ea8ef81976f57cf908f1",
+        "size": 1794944
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "esp32s3-cam": {
       "chip": "esp32s3",
-      "version": "0.1.7",
+      "version": "0.2.0",
       "bootloader": {
-        "url": "/firmware/camera/0.1.7/esp32s3-cam/bootloader.bin",
-        "sha256": "84bc5e293aaf82a9442443ffd8f2eb159afcbea1728ebb201c25a3c6e879fd4c",
+        "url": "/firmware/camera/0.2.0/esp32s3-cam/bootloader.bin",
+        "sha256": "a73ac586666ec93be4c9dc3b38eedccfbaca71b4cf7855a6e63f0eef0c7e4519",
         "size": 21072
       },
       "app": {
-        "url": "/firmware/camera/0.1.7/esp32s3-cam/app.bin",
-        "sha256": "db5d7be1f7d499f4247ca77dc5d17558870c2bf7cbd8d7eaf12eab4d0dc7236a",
-        "size": 1764192
+        "url": "/firmware/camera/0.2.0/esp32s3-cam/app.bin",
+        "sha256": "3af6e1ca181894831c55569d72ee3674f7e8237dfc908cc08fe722dfddeaf575",
+        "size": 1767456
       },
       "min_flash_mb": 4,
       "psram_mode": "octal"
     },
     "esp32-cam-ai-thinker": {
       "chip": "esp32",
-      "version": "0.1.7",
+      "version": "0.2.0",
       "bootloader": {
-        "url": "/firmware/camera/0.1.7/esp32-cam-ai-thinker/bootloader.bin",
-        "sha256": "48c9205bc2f6113586489d39224506d2f2af06f762e2cbcef8f4aaa5f1e4b2ab",
+        "url": "/firmware/camera/0.2.0/esp32-cam-ai-thinker/bootloader.bin",
+        "sha256": "6f8a88e7876c3d40b1a31e5dec05863c26011bd55cb320d10022f844bb88a158",
         "size": 26160
       },
       "app": {
-        "url": "/firmware/camera/0.1.7/esp32-cam-ai-thinker/app.bin",
-        "sha256": "ede890a1848049e381b2687ac960451755941787da02af81fcc81d172444da5a",
-        "size": 1806608
+        "url": "/firmware/camera/0.2.0/esp32-cam-ai-thinker/app.bin",
+        "sha256": "da3bf498540079cc2081507d40928d48532b3bd31d9836ffb46e1eaaa11b991a",
+        "size": 1809808
       },
       "min_flash_mb": 4,
       "psram_mode": "quad"
