@@ -38,13 +38,17 @@ page never reads this directory. `../check.sh` runs that and the tests.
       "photo": null, "if_no": { "remove": ["camera"] } }
   ],
   "recommended": null,
-  "buy": {}
+  "search": "XIAO ESP32S3 Sense"
 }
 ```
 
 - **`match`** is what reading the board must see for it to be a candidate.
   Only facts go here, and a fact the read couldn't get (`null`) doesn't rule
   a board out.
+- **`search`** is what the board list's "find one" link searches Google
+  Shopping for: precise enough to find a board that runs bitBang (name the
+  PSRAM variant where there are others, such as `N8R8`). Google picks the
+  visitor's country and stores; there are no affiliate links.
 - **`has`** is what the board can do, from a fixed list in the schema
   (`camera`, `mic`, `speaker`, `led`, `rgb-led`, `button`, ...). A new one is
   a schema change, reviewed like code.

@@ -226,11 +226,16 @@ function whichBoards() {
     const chips = Object.keys(cat.chips).filter((c) => built.has(c)).reverse()
         .map((c) => cat.chips[c].name);
     const boards = cat.boards.filter((b) => b.status === 'active' && b.tested)
-        .map((b) => b.name).sort();
+        .sort((a, b) => a.name.localeCompare(b.name));
+    // A shopping search, not a store: Google picks the visitor's country and
+    // stores, and nobody here earns anything from it.
+    const find = (b) => b.search && extLink('https://www.google.com/search?tbm=shop&q='
+        + encodeURIComponent(b.search), 'find one');
     return h('section.boards',
         h('h2', 'Which boards work?'),
         h('p', 'These have been tested:'),
-        h('ul', boards.map((n) => h('li', n))),
+        h('ul', boards.map((b) => h('li', b.name, b.search ? [' (', find(b), ')'] : null))),
+        h('p.small.muted', 'The "find one" links search Google Shopping. No affiliate links.'),
         h('p', 'But just about any board with an ', chips.join(' or an '), ' and PSRAM should run the '
             + 'bitBang examples. Give yours a try!'),
         h('p.small.muted', 'Support for more processors is coming. If your board works (or doesn\'t), or '

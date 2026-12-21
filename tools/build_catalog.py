@@ -159,8 +159,8 @@ def main():
         if args.release:
             if b["photo"] is None:
                 errors.append(f"{where}: no photo (the board pick shows photos)")
-            if b["tested"] is None and b["buy"]:
-                errors.append(f"{where}: buy links on a board never tested")
+            if b["tested"] is None and b["search"]:
+                errors.append(f"{where}: a shopping search for a board never tested")
 
     # Programs.
     projects = {}

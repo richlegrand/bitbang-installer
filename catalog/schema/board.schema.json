@@ -5,7 +5,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "name", "status", "tested", "photo", "match", "has",
-               "profile", "questions", "recommended", "buy"],
+               "profile", "questions", "recommended", "search"],
   "properties": {
     "id": { "$ref": "#/$defs/id" },
     "name": { "type": "string", "minLength": 1 },
@@ -60,11 +60,7 @@
       }
     },
     "recommended": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/id" }] },
-    "buy": {
-      "type": "object",
-      "propertyNames": { "pattern": "^[a-z]{2}$" },
-      "additionalProperties": { "type": "string", "pattern": "^https://" }
-    }
+    "search": { "type": "string", "minLength": 1 }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
